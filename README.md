@@ -8,4 +8,3 @@ TAMAM is a simple, clean to-do list app built with Flutter for the Mobile Progra
 - Account page and sign out confirmation
 - Settings with light and dark mode
 - Create, rename and delete lists, with an empty list state
-- Firebase sign-in and cloud sync 
