@@ -13,12 +13,7 @@ import 'theme/tamam_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // TODO(coding team): start Firebase before runApp:
-  //   await Firebase.initializeApp(
-  //     options: DefaultFirebaseOptions.currentPlatform,
-  //   );
-
+  await DemoAccount.ensureCreated();
   runApp(const TamamApp());
 }
 
