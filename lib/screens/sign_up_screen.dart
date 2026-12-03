@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
+import '../services/tamam_backend.dart';
 import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_widgets.dart';
@@ -57,23 +58,29 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final password = _passwordController.text;
 
     try {
-      // TODO(coding team): create the account with Firebase Auth:
-      //   final cred = await FirebaseAuth.instance
-      //       .createUserWithEmailAndPassword(email: email, password: password);
-      //   await cred.user!.updateDisplayName(name);
-      // Optionally create users/{uid} in Firestore and upload local tasks.
-      debugPrint('Sign up: $name <$email> (${password.length} chars)');
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-
+      final result = await AuthService.signUp(
+        fullName: name,
+        email: email,
+        password: password,
+      );
       if (!mounted) return;
-      Navigator.of(context)
-          .pushNamedAndRemoveUntil(Routes.home, (route) => false);
-    } catch (e) {
-      // TODO(coding team): catch FirebaseAuthException and use e.code:
-      //   'email-already-in-use' -> 'An account with this email already exists.'
-      //   'invalid-email'        -> 'Please enter a valid email.'
-      //   'weak-password'        -> 'Please choose a stronger password.'
-      //   'network-request-failed' -> 'No internet connection.'
+
+      if (result.success) {
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil(Routes.home, (route) => false);
+      } else {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                result.errorMessage ??
+                    'Could not create the account. Please try again.',
+              ),
+            ),
+          );
+      }
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()

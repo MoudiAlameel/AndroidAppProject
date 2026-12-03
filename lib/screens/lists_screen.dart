@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../routes.dart';
+import '../services/tamam_backend.dart';
 import '../widgets/list_sheets.dart';
 import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_widgets.dart';
@@ -18,9 +19,7 @@ class ListsScreen extends StatefulWidget {
 }
 
 class _ListsScreenState extends State<ListsScreen> {
-  // TODO(coding team): load the lists and their counts from SQLite, e.g.
-  //   _lists = await ListRepository.instance.getAllWithCounts();
-  // and reload after a task changes. Sample data until then:
+  // fallback lists if nobody is signed in yet
   List<TaskList> _lists = const [
     TaskList(
       id: 'university',
@@ -57,6 +56,41 @@ class _ListsScreenState extends State<ListsScreen> {
     ),
   ];
 
+  bool get _hasSignedInUser => AppState.currentUserId.value != null;
+
+  @override
+  void initState() {
+    super.initState();
+    AppState.lists.addListener(_onDbListsChanged);
+    if (_hasSignedInUser) {
+      if (AppState.lists.value.isNotEmpty) {
+        _lists = AppState.lists.value;
+      }
+      _loadFromDb();
+    }
+  }
+
+  @override
+  void dispose() {
+    AppState.lists.removeListener(_onDbListsChanged);
+    super.dispose();
+  }
+
+  void _onDbListsChanged() {
+    if (!mounted || !_hasSignedInUser) return;
+    setState(() {
+      _lists = AppState.lists.value;
+    });
+  }
+
+  Future<void> _loadFromDb() async {
+    final loaded = await ListService.loadLists();
+    if (!mounted) return;
+    setState(() {
+      _lists = loaded;
+    });
+  }
+
   int get _totalActive => _lists.fold(0, (sum, list) => sum + list.activeCount);
 
   void _showMessage(String text) {
@@ -65,8 +99,11 @@ class _ListsScreenState extends State<ListsScreen> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  void _openList(TaskList list) {
-    Navigator.of(context).pushNamed(Routes.listDetails, arguments: list);
+  Future<void> _openList(TaskList list) async {
+    await Navigator.of(context).pushNamed(Routes.listDetails, arguments: list);
+    if (_hasSignedInUser) {
+      await _loadFromDb();
+    }
   }
 
   void _openAllTasks() {
@@ -91,8 +128,17 @@ class _ListsScreenState extends State<ListsScreen> {
     );
     if (draft == null || !mounted) return;
 
-    // TODO(coding team): insert into SQLite and use the id it returns:
-    //   final id = await ListRepository.instance.insert(draft.name, draft.color);
+    if (_hasSignedInUser) {
+      final created = await ListService.createList(draft.name, draft.color);
+      if (!mounted) return;
+      if (created == null) {
+        _showMessage('Could not create list "${draft.name}".');
+        return;
+      }
+      _showMessage('List "${draft.name}" created');
+      return;
+    }
+
     final newList = TaskList(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       name: draft.name,
@@ -116,8 +162,11 @@ class _ListsScreenState extends State<ListsScreen> {
       case RenameListOption():
         await _renameList(list);
       case ChangeColorOption(:final color):
-        // TODO(coding team): ListRepository.instance.updateColor(list.id, color);
-        _replace(list.copyWith(color: color));
+        if (list.dbId != null) {
+          await ListService.changeListColor(list, color);
+        } else {
+          _replace(list.copyWith(color: color));
+        }
       case DeleteListOption():
         await _deleteList(list);
     }
@@ -131,8 +180,17 @@ class _ListsScreenState extends State<ListsScreen> {
     );
     if (draft == null || !mounted) return;
 
-    // TODO(coding team): ListRepository.instance.update(list.id,
-    //   name: draft.name, color: draft.color);
+    if (list.dbId != null) {
+      final ok = await ListService.updateList(
+        list,
+        newName: draft.name,
+        newColor: draft.color,
+      );
+      if (!ok && mounted) {
+        _showMessage('Could not update list.');
+      }
+      return;
+    }
     _replace(list.copyWith(name: draft.name, color: draft.color));
   }
 
@@ -151,9 +209,17 @@ class _ListsScreenState extends State<ListsScreen> {
     );
     if (!confirmed || !mounted) return;
 
-    // TODO(coding team): in one SQLite transaction, move the list's tasks to
-    // Inbox and delete the list:
-    //   await ListRepository.instance.deleteAndMoveTasksToInbox(list.id);
+    if (list.dbId != null) {
+      final ok = await ListService.deleteList(list);
+      if (!mounted) return;
+      if (ok) {
+        _showMessage('List deleted. Its tasks moved to Inbox.');
+      } else {
+        _showMessage('Could not delete list.');
+      }
+      return;
+    }
+
     setState(() {
       _lists = [
         for (final l in _lists)
@@ -192,8 +258,10 @@ class _ListsScreenState extends State<ListsScreen> {
                 IconButton(
                   tooltip: 'Search',
                   icon: const Icon(Icons.search_rounded, size: 28),
-                  // TODO(coding team): open Search and filters (screen 18).
-                  onPressed: () => _showMessage('Search is coming soon'),
+                  onPressed: () async {
+                    await Navigator.of(context).pushNamed(Routes.search);
+                    if (_hasSignedInUser) await _loadFromDb();
+                  },
                 ),
               ],
             ),

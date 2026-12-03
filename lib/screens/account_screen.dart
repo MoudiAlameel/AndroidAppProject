@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../routes.dart';
+import '../services/tamam_backend.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_nav.dart';
@@ -54,10 +55,9 @@ class _AccountScreenState extends State<AccountScreen> {
     );
     if (newName == null || newName == user.name) return;
 
-    // TODO(coding team): save the name in Firebase Auth:
-    //   await FirebaseAuth.instance.currentUser!.updateDisplayName(newName);
-    AppState.user.value = user.copyWith(name: newName);
-    if (mounted) _showMessage('Profile updated');
+    final ok = await AuthService.updateFullName(newName);
+    if (!mounted) return;
+    _showMessage(ok ? 'Profile updated' : 'Could not update profile.');
   }
 
   Future<void> _changePassword() async {
@@ -87,8 +87,8 @@ class _AccountScreenState extends State<AccountScreen> {
     final confirmed = await showSignOutDialog(context);
     if (!confirmed || !mounted) return;
 
-    // TODO(coding team): finish any pending sync, then sign out:
-    //   await FirebaseAuth.instance.signOut();
+    await AuthService.signOut();
+    if (!mounted) return;
     Navigator.of(context)
         .pushNamedAndRemoveUntil(Routes.signIn, (route) => false);
   }
@@ -105,9 +105,8 @@ class _AccountScreenState extends State<AccountScreen> {
     );
     if (!confirmed || !mounted) return;
 
-    // TODO(coding team): delete the user's Firestore data, then:
-    //   await FirebaseAuth.instance.currentUser!.delete();
-    // If it throws 'requires-recent-login', ask the user to sign in again.
+    await AuthService.deleteAccount();
+    if (!mounted) return;
     Navigator.of(context)
         .pushNamedAndRemoveUntil(Routes.signIn, (route) => false);
   }
@@ -332,17 +331,19 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       _error = null;
     });
     try {
-      // TODO(coding team): re-authenticate, then update the password:
-      //   final user = FirebaseAuth.instance.currentUser!;
-      //   final cred = EmailAuthProvider.credential(
-      //     email: user.email!, password: _current.text);
-      //   await user.reauthenticateWithCredential(cred);
-      //   await user.updatePassword(_new.text);
-      // On 'wrong-password' / 'invalid-credential' set
-      //   _error = 'Current password is incorrect.';
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
+      final result = await AuthService.changePassword(
+        _current.text,
+        _new.text,
+      );
+      if (!mounted) return;
+      if (result.success) {
+        Navigator.of(context).pop(true);
+      } else {
+        setState(() {
+          _error = result.errorMessage ?? 'Current password is incorrect.';
+        });
+      }
+    } catch (_) {
       if (mounted) {
         setState(() => _error = 'Could not change the password. Try again.');
       }

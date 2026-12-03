@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
+import '../services/tamam_backend.dart';
 import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_widgets.dart';
@@ -33,11 +34,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     setState(() => _saving = true);
     final name = _nameController.text.trim();
 
-    // TODO(coding team): save the name and remember that Welcome was seen:
-    //   final prefs = await SharedPreferences.getInstance();
-    //   if (name.isNotEmpty) await prefs.setString('display_name', name);
-    //   await prefs.setBool('seen_welcome', true);
-    debugPrint('Welcome name: "$name"');
+    await AuthService.finishWelcome(name);
 
     if (!mounted) return;
     setState(() => _saving = false);

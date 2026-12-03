@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
+import '../services/tamam_backend.dart';
 import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_widgets.dart';
@@ -39,24 +40,15 @@ class _SignInScreenState extends State<SignInScreen> {
     final password = _passwordController.text;
 
     try {
-      // TODO(coding team): sign in with Firebase Auth:
-      //   await FirebaseAuth.instance.signInWithEmailAndPassword(
-      //     email: email,
-      //     password: password,
-      //   );
-      // Then start the Firestore sync of this user's tasks.
-      debugPrint('Sign in: $email (${password.length} chars)');
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-
+      final result = await AuthService.signIn(email, password);
       if (!mounted) return;
-      _goHome();
-    } catch (e) {
-      // TODO(coding team): catch FirebaseAuthException and show a clear
-      // message from e.code, for example:
-      //   'invalid-credential' / 'wrong-password' / 'user-not-found'
-      //       -> 'Email or password is incorrect.'
-      //   'too-many-requests' -> 'Too many tries. Please wait and try again.'
-      //   'network-request-failed' -> 'No internet connection.'
+
+      if (result.success) {
+        _goHome();
+      } else {
+        _showError(result.errorMessage ?? 'Email or password is incorrect.');
+      }
+    } catch (_) {
       _showError('Could not sign in. Please try again.');
     } finally {
       if (mounted) setState(() => _loading = false);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../routes.dart';
+import '../services/tamam_backend.dart';
 import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_widgets.dart';
 
@@ -29,9 +30,18 @@ class SettingsScreen extends StatelessWidget {
     );
     if (!confirmed || !context.mounted) return;
 
-    // TODO(coding team): delete completed tasks from SQLite (and Firestore):
-    //   final count = await TaskRepository.instance.deleteCompleted();
-    _showMessage(context, 'Completed tasks deleted');
+    final deletedCount = await TaskService.deleteCompletedTasks();
+    if (!context.mounted) return;
+    if (AppState.currentUserId.value == null) {
+      _showMessage(context, 'Completed tasks deleted');
+    } else if (deletedCount == 0) {
+      _showMessage(context, 'No completed tasks to delete');
+    } else {
+      _showMessage(
+        context,
+        'Deleted $deletedCount completed ${deletedCount == 1 ? 'task' : 'tasks'}',
+      );
+    }
   }
 
   Future<void> _resetAppData(BuildContext context) async {
@@ -46,9 +56,8 @@ class SettingsScreen extends StatelessWidget {
     );
     if (!confirmed || !context.mounted) return;
 
-    // TODO(coding team): clear the local database and saved preferences:
-    //   await AppDatabase.instance.reset();
-    //   await (await SharedPreferences.getInstance()).clear();
+    await SettingsService.resetUserData();
+    if (!context.mounted) return;
     Navigator.of(context)
         .pushNamedAndRemoveUntil(Routes.splash, (route) => false);
   }
@@ -261,9 +270,7 @@ class _ThemePicker extends StatelessWidget {
         ],
         selected: {mode},
         onSelectionChanged: (selection) {
-          AppState.themeMode.value = selection.first;
-          // TODO(coding team): save the choice:
-          //   prefs.setString('theme_mode', selection.first.name);
+          SettingsService.saveTheme(selection.first);
         },
       ),
     );

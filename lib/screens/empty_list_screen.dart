@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../routes.dart';
+import '../services/tamam_backend.dart';
 import '../widgets/list_sheets.dart';
+import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_nav.dart';
 import '../widgets/tamam_widgets.dart';
 
@@ -137,27 +139,71 @@ class EmptyListScreen extends StatefulWidget {
 
 class _EmptyListScreenState extends State<EmptyListScreen> {
   _TaskFilter _filter = _TaskFilter.active;
+  late TaskList _list = widget.list;
 
   void _addTask() {
-    // TODO(coding team): open Add task (screen 12) with this list selected:
-    Navigator.of(context).pushNamed(Routes.addTask, arguments: widget.list);
+    Navigator.of(context).pushNamed(Routes.addTask, arguments: _list);
   }
 
   Future<void> _openOptions() async {
-    final option = await showListOptionsSheet(context, widget.list);
+    final option = await showListOptionsSheet(context, _list);
     if (option == null || !mounted) return;
-    // TODO(coding team): apply the option the same way ListsScreen does
-    // (rename, change color, or delete and go back), then refresh.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Manage this list from the Lists tab')),
-    );
+
+    switch (option) {
+      case RenameListOption():
+        final draft = await showNewListSheet(
+          context,
+          takenNames: AppState.lists.value.map((l) => l.name),
+          existing: _list,
+        );
+        if (draft == null || !mounted) return;
+        if (_list.dbId != null) {
+          final ok = await ListService.updateList(
+            _list,
+            newName: draft.name,
+            newColor: draft.color,
+          );
+          if (!ok || !mounted) return;
+        }
+        setState(() {
+          _list = _list.copyWith(name: draft.name, color: draft.color);
+        });
+      case ChangeColorOption(:final color):
+        if (_list.dbId != null) {
+          await ListService.changeListColor(_list, color);
+        }
+        if (mounted) {
+          setState(() {
+            _list = _list.copyWith(color: color);
+          });
+        }
+      case DeleteListOption():
+        if (_list.isDefault) return;
+        final confirmed = await showTamamConfirmDialog(
+          context,
+          icon: Icons.delete_outline_rounded,
+          title: 'Delete "${_list.name}"?',
+          message: _list.activeCount + _list.completedCount == 0
+              ? 'This list is empty.'
+              : 'Its ${_list.activeCount + _list.completedCount} tasks will move '
+                    'to Inbox, so no task is lost.',
+          confirmLabel: 'Delete',
+        );
+        if (!confirmed || !mounted) return;
+        if (_list.dbId != null) {
+          await ListService.deleteList(_list);
+        }
+        if (mounted) {
+          Navigator.of(context).pop();
+        }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final list = widget.list;
+    final list = _list;
     final isAllTasks = list.id == 'all';
 
     final (

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
+import '../services/tamam_backend.dart';
 import '../theme/tamam_theme.dart';
 
 /// Screen 1: Splash.
@@ -39,26 +40,8 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   /// Decides which screen opens after the splash.
-  Future<String> _decideNextRoute() async {
-    // TODO(coding team): open the local SQLite database here, for example
-    //   await AppDatabase.instance.init();
-
-    if (await _isFirstLaunch()) return Routes.welcome;
-    if (await _isSignedIn()) return Routes.home;
-    return Routes.signIn;
-  }
-
-  Future<bool> _isFirstLaunch() async {
-    // TODO(coding team): read the flag that WelcomeScreen saves:
-    //   final prefs = await SharedPreferences.getInstance();
-    //   return prefs.getBool('seen_welcome') != true;
-    return true;
-  }
-
-  Future<bool> _isSignedIn() async {
-    // TODO(coding team): check Firebase Auth:
-    //   return FirebaseAuth.instance.currentUser != null;
-    return false;
+  Future<String> _decideNextRoute() {
+    return AuthService.decideStartRoute();
   }
 
   @override

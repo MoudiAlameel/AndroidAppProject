@@ -19,4 +19,5 @@ class Routes {
   static const String completedTasks = '/completed';
   static const String exportReport = '/export';
   static const String addTask = '/add-task';
+  static const String search = '/search';
 }

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../widgets/tamam_nav.dart';
+import 'insights_screen.dart';
 import 'lists_screen.dart';
 import 'settings_screen.dart';
+import 'today_screen.dart';
 
 /// The main screen after sign in: the bottom bar and its four tabs.
 ///
@@ -23,9 +25,9 @@ class HomeShell extends StatelessWidget {
         body: IndexedStack(
           index: index,
           children: [
-            today ?? const PlaceholderScreen(title: 'Today'),
+            today ?? const TodayScreen(),
             const ListsScreen(),
-            insights ?? const PlaceholderScreen(title: 'Insights'),
+            insights ?? const InsightsScreen(),
             const SettingsScreen(),
           ],
         ),

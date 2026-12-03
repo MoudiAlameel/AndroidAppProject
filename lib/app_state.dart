@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'models/user.dart';
+
 /// Small app-wide state used by these screens.
 ///
 /// The coding team can replace this with Provider later. Each notifier is a
@@ -9,8 +11,6 @@ class AppState {
 
   /// Light / Dark / System, chosen on the Settings screen.
   /// main.dart listens to it and rebuilds MaterialApp.
-  // TODO(coding team): load the saved value at start-up and save it on change:
-  //   prefs.setString('theme_mode', mode.name);
   static final ValueNotifier<ThemeMode> themeMode = ValueNotifier(
     ThemeMode.system,
   );
@@ -20,35 +20,66 @@ class AppState {
   /// it and pop back to the shell.
   static final ValueNotifier<int> homeTab = ValueNotifier(0);
 
+  static final ValueNotifier<int?> currentUserId = ValueNotifier(null);
+  static final ValueNotifier<User?> dbUser = ValueNotifier(null);
+
   /// The signed-in user shown on Settings and Account.
-  // TODO(coding team): fill from FirebaseAuth.instance.currentUser
-  //   (displayName, email) and listen to authStateChanges().
   static final ValueNotifier<AppUser> user = ValueNotifier(
     const AppUser(name: 'Ruby Ahmed', email: 'ruby@student.edu'),
   );
+
+  static final ValueNotifier<List<TaskList>> lists = ValueNotifier(const []);
+
+  static void setSignedInUser(User signedInUser) {
+    currentUserId.value = signedInUser.id;
+    dbUser.value = signedInUser;
+    user.value = AppUser(
+      name: signedInUser.fullName,
+      email: signedInUser.email,
+      displayName: signedInUser.displayName,
+    );
+  }
+
+  static void clearUser() {
+    currentUserId.value = null;
+    dbUser.value = null;
+    lists.value = const [];
+    homeTab.value = 0;
+  }
 }
 
 /// The person using the app.
 class AppUser {
-  const AppUser({required this.name, required this.email});
+  const AppUser({required this.name, required this.email, this.displayName});
 
   final String name;
   final String email;
+  final String? displayName;
 
   /// First letter of the name, for the round avatar.
   String get initial {
-    final trimmed = name.trim();
-    return trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase();
+    final trimmed = firstName.trim();
+    if (trimmed.isNotEmpty) {
+      return trimmed.characters.first.toUpperCase();
+    }
+    final fallback = name.trim();
+    return fallback.isEmpty ? '?' : fallback.characters.first.toUpperCase();
   }
 
-  /// First word of the name ("Ruby" from "Ruby Ahmed").
+  /// Display name if set, otherwise first word of the name ("Ruby" from "Ruby Ahmed").
   String get firstName {
+    final custom = displayName?.trim() ?? '';
+    if (custom.isNotEmpty) return custom;
     final trimmed = name.trim();
     return trimmed.isEmpty ? '' : trimmed.split(RegExp(r'\s+')).first;
   }
 
-  AppUser copyWith({String? name, String? email}) =>
-      AppUser(name: name ?? this.name, email: email ?? this.email);
+  AppUser copyWith({String? name, String? email, String? displayName}) =>
+      AppUser(
+        name: name ?? this.name,
+        email: email ?? this.email,
+        displayName: displayName ?? this.displayName,
+      );
 }
 
 /// A task list (University, Personal, Inbox, ...).
@@ -75,6 +106,8 @@ class TaskList {
   final bool isDefault;
   final int activeCount;
   final int completedCount;
+
+  int? get dbId => int.tryParse(id);
 
   TaskList copyWith({
     String? name,
