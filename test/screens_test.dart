@@ -1,7 +1,16 @@
+import 'dart:ffi' show DynamicLibrary;
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqlite3/open.dart';
 import 'package:tamam/app_state.dart';
+import 'package:tamam/database/database_helper.dart';
 import 'package:tamam/main.dart';
+import 'package:tamam/models/subtask.dart';
+import 'package:tamam/models/task.dart';
 import 'package:tamam/routes.dart';
 import 'package:tamam/screens/account_screen.dart';
 import 'package:tamam/screens/empty_list_screen.dart';
@@ -39,14 +48,32 @@ void usePhoneSize(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+Future<void> settle(WidgetTester tester) async {
+  await tester.pumpAndSettle(
+    const Duration(milliseconds: 100),
+    EnginePhase.sendSemanticsUpdate,
+    const Duration(seconds: 10),
+  );
+}
+
+Future<void> waitForWelcome(WidgetTester tester) async {
+  final heading = find.text('What should we call you?');
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  while (heading.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(heading, findsOneWidget);
+  await settle(tester);
+}
+
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.tap(await reveal(tester, text));
-  await tester.pumpAndSettle();
+  await settle(tester);
 }
 
 Future<void> longPressText(WidgetTester tester, String text) async {
   await tester.longPress(await reveal(tester, text));
-  await tester.pumpAndSettle();
+  await settle(tester);
 }
 
 /// Scrolls until [text] is on screen and returns its finder.
@@ -72,18 +99,73 @@ Future<Finder> reveal(WidgetTester tester, String text) async {
   }
   final finder = find.text(text).last;
   await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
+  await settle(tester);
   return finder;
 }
 
+Future<int> seedStudent() async {
+  final id = await DatabaseHelper.instance.registerUser(
+    'Ruby Ahmed',
+    'Ruby',
+    'ruby@student.edu',
+    'secret123',
+  );
+  expect(id, greaterThan(0));
+  return id;
+}
+
+void initializeTestSqlite() {
+  sqfliteFfiInit();
+  if (Platform.isLinux) {
+    open.overrideFor(
+      OperatingSystem.linux,
+      () => DynamicLibrary.open('libsqlite3.so.0'),
+    );
+  }
+}
+
 void main() {
-  setUp(() {
+  // Widget actions and SQLite run in real time, including password hashing
+  // in its own isolate.
+  LiveTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
+      LiveTestWidgetsFlutterBindingFramePolicy.onlyPumps;
+  databaseFactory = createDatabaseFactoryFfi(ffiInit: initializeTestSqlite);
+  late Directory databaseDirectory;
+
+  setUp(() async {
+    databaseDirectory = await Directory.systemTemp.createTemp('tamam-test-');
+    await databaseFactory.setDatabasesPath(databaseDirectory.path);
+    SharedPreferences.setMockInitialValues({});
+    AppState.clearUser();
     AppState.themeMode.value = ThemeMode.system;
-    AppState.homeTab.value = 0;
     AppState.user.value = const AppUser(
       name: 'Ruby Ahmed',
       email: 'ruby@student.edu',
     );
+  });
+
+  tearDown(() async {
+    await DatabaseHelper.instance.close();
+    await databaseDirectory.delete(recursive: true);
+  });
+
+  test('Task completion and subtasks survive reopening SQLite', () async {
+    final db = DatabaseHelper.instance;
+    final userId = await seedStudent();
+    final inboxId = await db.getInboxId(userId);
+    final taskId = await db.addTask(
+      Task(listId: inboxId, title: 'Prepare presentation'),
+      [Subtask(title: 'Rehearse demo')],
+    );
+    expect(taskId, greaterThan(0));
+    expect(await db.setTaskCompleted(taskId, completeSubtasks: true), isTrue);
+
+    await db.close();
+
+    expect((await db.getTask(taskId))?.isCompleted, isTrue);
+    final subtask = (await db.getSubtasks(taskId)).single;
+    expect(subtask.title, 'Rehearse demo');
+    expect(subtask.isDone, isTrue);
   });
 
   group('Validators', () {
@@ -125,9 +207,7 @@ void main() {
     await tester.pumpWidget(const TamamApp());
     expect(find.text('TAMAM'), findsOneWidget);
     expect(find.text('Loading your tasks...'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    expect(find.text('What should we call you?'), findsOneWidget);
+    await waitForWelcome(tester);
   });
 
   testWidgets('Welcome validates name and goes to Sign in', (tester) async {
@@ -143,6 +223,7 @@ void main() {
   });
 
   testWidgets('Sign in shows errors, then signs in', (tester) async {
+    await seedStudent();
     usePhoneSize(tester);
     await tester.pumpWidget(wrap(const SignInScreen()));
     await tapText(tester, 'Sign in');
@@ -216,7 +297,7 @@ void main() {
     usePhoneSize(tester);
     await tester.pumpWidget(wrap(const AccountScreen()));
     expect(find.text('Ruby Ahmed'), findsOneWidget);
-    expect(find.text('Synced · 2 min ago'), findsOneWidget);
+    expect(find.text('Saved on this device'), findsOneWidget);
 
     await tapText(tester, 'Edit profile');
     await tester.enterText(find.byType(TextFormField), ' ');
@@ -301,7 +382,7 @@ void main() {
     await tapText(tester, 'Delete');
     expect(find.text('Shopping'), findsNothing);
     expect(find.text('5 active'), findsOneWidget);
-    expect(find.text('17 active'), findsOneWidget);
+    expect(await reveal(tester, '17 active'), findsOneWidget);
 
     // Rename Personal.
     await longPressText(tester, 'Personal');
@@ -343,10 +424,10 @@ void main() {
   });
 
   testWidgets('Full app: home tabs and Account from Settings', (tester) async {
+    await seedStudent();
     usePhoneSize(tester);
     await tester.pumpWidget(const TamamApp());
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await waitForWelcome(tester);
 
     // Welcome -> Sign in -> Home.
     await tapText(tester, 'Let’s plan');
@@ -356,7 +437,7 @@ void main() {
     );
     await tester.enterText(find.byType(TextFormField).last, 'secret123');
     await tapText(tester, 'Sign in');
-    expect(find.text('Today screen goes here'), findsOneWidget);
+    expect(find.text('Day progress'), findsOneWidget);
 
     await tapText(tester, 'Lists');
     expect(find.text('Your lists'), findsOneWidget);
