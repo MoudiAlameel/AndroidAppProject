@@ -223,10 +223,8 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  // TODO(coding team): read the version with package_info_plus
-                  // if you want to show it here.
                   Text(
-                    'Tasks are saved on this device and synced to your account.',
+                    'Tasks are saved on this device.',
                     style: textTheme.bodyMedium,
                   ),
                 ],

@@ -10,8 +10,7 @@ import '../widgets/tamam_widgets.dart';
 
 /// Screen 23: Account.
 ///
-/// Profile, sync status, edit profile, change password, sync now, sign out
-/// and delete account. Opened from the profile card on Settings.
+/// Manage the account and its data on this device.
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
 
@@ -20,20 +19,6 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  bool _syncing = false;
-
-  // TODO(coding team): read the real last sync time from the sync service.
-  DateTime _lastSynced = DateTime.now().subtract(const Duration(minutes: 2));
-
-  String get _syncLabel {
-    if (_syncing) return 'Syncing...';
-    final minutes = DateTime.now().difference(_lastSynced).inMinutes;
-    if (minutes < 1) return 'Synced · just now';
-    if (minutes < 60) return 'Synced · $minutes min ago';
-    final hours = minutes ~/ 60;
-    if (hours < 24) return 'Synced · $hours h ago';
-    return 'Synced · ${hours ~/ 24} d ago';
-  }
 
   void _showMessage(String text) {
     ScaffoldMessenger.of(context)
@@ -66,21 +51,6 @@ class _AccountScreenState extends State<AccountScreen> {
       builder: (_) => const _ChangePasswordDialog(),
     );
     if (changed == true && mounted) _showMessage('Password changed');
-  }
-
-  Future<void> _syncNow() async {
-    if (_syncing) return;
-    setState(() => _syncing = true);
-    try {
-      // TODO(coding team): push local SQLite changes to Firestore and pull
-      // remote changes, for example: await SyncService.instance.syncNow();
-      await Future<void>.delayed(const Duration(seconds: 1));
-      _lastSynced = DateTime.now();
-    } catch (e) {
-      if (mounted) _showMessage('Sync failed. Check your internet connection.');
-    } finally {
-      if (mounted) setState(() => _syncing = false);
-    }
   }
 
   Future<void> _signOut() async {
@@ -145,7 +115,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     const SizedBox(height: 4),
                     Text(user.email, style: textTheme.bodyMedium),
                     const SizedBox(height: 14),
-                    _SyncChip(label: _syncLabel, syncing: _syncing),
+                    const _LocalStorageChip(),
                   ],
                 ),
               ),
@@ -164,12 +134,6 @@ class _AccountScreenState extends State<AccountScreen> {
                     icon: Icons.lock_outline_rounded,
                     label: 'Change password',
                     onTap: _changePassword,
-                  ),
-                  Divider(height: 1, color: cs.outlineVariant),
-                  _ActionRow(
-                    icon: Icons.sync_rounded,
-                    label: 'Sync now',
-                    onTap: _syncing ? null : _syncNow,
                   ),
                 ],
               ),
@@ -228,11 +192,8 @@ class _Card extends StatelessWidget {
   }
 }
 
-class _SyncChip extends StatelessWidget {
-  const _SyncChip({required this.label, required this.syncing});
-
-  final String label;
-  final bool syncing;
+class _LocalStorageChip extends StatelessWidget {
+  const _LocalStorageChip();
 
   @override
   Widget build(BuildContext context) {
@@ -246,28 +207,11 @@ class _SyncChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (syncing)
-            SizedBox(
-              width: 12,
-              height: 12,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: cs.onPrimaryContainer,
-              ),
-            )
-          else
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: cs.onPrimaryContainer,
-                shape: BoxShape.circle,
-              ),
-            ),
+          Icon(Icons.phone_android, size: 15, color: cs.onPrimaryContainer),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              label,
+              'Saved on this device',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 15, color: cs.onPrimaryContainer),
             ),
