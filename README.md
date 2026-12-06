@@ -13,7 +13,7 @@ TAMAM is a simple, clean to-do list app built with Flutter for the Mobile Progra
 
 ## Run on Android
 
-Use Flutter 3.35.7, Java 21, and Android SDK 36. The app supports Android API 24 and later.
+Use Flutter 3.50, Java 25, and Android SDK 36. The Android build uses Gradle 9.5.0, Android Gradle plugin 9.3.1 and Kotlin 2.4.20. The app supports Android API 24 and later.
 
 ```sh
 flutter pub get
