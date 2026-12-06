@@ -18,6 +18,10 @@ class AddTaskScreen extends StatefulWidget {
 }
 
 class _AddTaskScreenState extends State<AddTaskScreen> {
+  static const int maxTitleLength = 80;
+  static const int maxNotesLength = 500;
+  static const int maxSubtaskLength = 80;
+
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _notesController = TextEditingController();
@@ -30,6 +34,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   int _priority = Task.priorityNormal;
   final List<Subtask> _subtasks = [];
   bool _saving = false;
+
+  // The due date/time the task had when the edit screen opened. An old task
+  // can keep its past due date, but a new or changed due date must be ahead.
+  DateTime? _originalDueDate;
+  TimeOfDay? _originalDueTime;
 
   bool get _isEdit => widget.existingTask != null;
 
@@ -65,6 +74,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             _dueTime = TimeOfDay(hour: h, minute: m);
           }
         }
+        _originalDueDate = _dueDate;
+        _originalDueTime = _dueTime;
       } else {
         _selectedListId = widget.initialList?.dbId;
         if (_selectedListId == null && lists.isNotEmpty) {
@@ -96,10 +107,19 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // New tasks can't be due in the past. When editing, the task's own
+    // (possibly past) date stays selectable so it can be kept.
+    var firstDate = today;
+    if (_originalDueDate != null && _originalDueDate!.isBefore(today)) {
+      firstDate = _originalDueDate!;
+    }
+    var initialDate = _dueDate ?? today;
+    if (initialDate.isBefore(firstDate)) initialDate = today;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _dueDate ?? now,
-      firstDate: DateTime(now.year - 1),
+      initialDate: initialDate,
+      firstDate: firstDate,
       lastDate: DateTime(now.year + 5),
     );
     if (picked != null && mounted) {
@@ -130,13 +150,40 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     });
   }
 
+  bool get _dueChanged =>
+      _dueDate != _originalDueDate || _dueTime != _originalDueTime;
+
+  /// True when the chosen due date (and time, if set) is before now.
+  bool get _dueIsInPast {
+    if (_dueDate == null) return false;
+    final now = DateTime.now();
+    final d = _dueDate!;
+    if (_dueTime == null) {
+      return DateTime(d.year, d.month, d.day)
+          .isBefore(DateTime(now.year, now.month, now.day));
+    }
+    final due =
+        DateTime(d.year, d.month, d.day, _dueTime!.hour, _dueTime!.minute);
+    return due.isBefore(now);
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
+    // Don't lose a step that was typed but not added with the + button.
+    _addSubtaskRow();
     if (!_formKey.currentState!.validate()) return;
+    if (_dueChanged && _dueIsInPast) {
+      _showSnack('The due date and time can\'t be in the past.');
+      return;
+    }
     if (_selectedListId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please choose a list first.')),
-      );
+      _showSnack('Please choose a list first.');
       return;
     }
 
@@ -206,9 +253,13 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             TextFormField(
               controller: _titleController,
               textCapitalization: TextCapitalization.sentences,
+              maxLength: maxTitleLength,
               validator: (v) {
                 if (v == null || v.trim().isEmpty) {
                   return 'Please enter a task title';
+                }
+                if (v.trim().length > maxTitleLength) {
+                  return 'Please use $maxTitleLength characters or fewer';
                 }
                 return null;
               },
@@ -222,6 +273,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               controller: _notesController,
               minLines: 2,
               maxLines: 4,
+              maxLength: maxNotesLength,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 hintText: 'Optional details...',
@@ -300,9 +352,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   child: TextField(
                     controller: _subtaskController,
                     textCapitalization: TextCapitalization.sentences,
+                    maxLength: maxSubtaskLength,
                     onSubmitted: (_) => _addSubtaskRow(),
                     decoration: const InputDecoration(
                       hintText: 'Add a step...',
+                      counterText: '',
                     ),
                   ),
                 ),

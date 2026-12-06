@@ -12,11 +12,18 @@ class Validators {
   /// Minimum password length. Firebase needs at least 6; TAMAM asks for 8.
   static const int minPasswordLength = 8;
 
+  /// Maximum password length, so a pasted wall of text is rejected.
+  static const int maxPasswordLength = 64;
+
+  /// Any letter in any language (so Arabic names work too).
+  static final RegExp _letterPattern = RegExp(r'\p{L}', unicode: true);
+
   /// Display name on the Welcome screen. It is optional, so empty is fine.
   static String? optionalName(String? value) {
     final name = value?.trim() ?? '';
     if (name.isEmpty) return null;
     if (name.length > 30) return 'Please use 30 characters or fewer';
+    if (!_letterPattern.hasMatch(name)) return 'Name must include letters';
     return null;
   }
 
@@ -25,6 +32,7 @@ class Validators {
     if (name.isEmpty) return 'Please enter your name';
     if (name.length < 2) return 'Name is too short';
     if (name.length > 50) return 'Please use 50 characters or fewer';
+    if (!_letterPattern.hasMatch(name)) return 'Name must include letters';
     return null;
   }
 
@@ -47,6 +55,9 @@ class Validators {
     if (password.isEmpty) return 'Please enter a password';
     if (password.length < minPasswordLength) {
       return 'Use at least $minPasswordLength characters';
+    }
+    if (password.length > maxPasswordLength) {
+      return 'Use $maxPasswordLength characters or fewer';
     }
     if (!RegExp(r'[A-Za-z]').hasMatch(password) ||
         !RegExp(r'\d').hasMatch(password)) {
