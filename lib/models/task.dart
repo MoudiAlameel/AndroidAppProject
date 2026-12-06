@@ -1,6 +1,6 @@
-/// One task (a row of the tasks table).
-/// Dates are stored as text: dueDate "yyyy-MM-dd", dueTime "HH:mm",
-/// completedAt / createdAt / updatedAt "yyyy-MM-dd HH:mm:ss".
+/// one task (row in the tasks table).
+/// dates are text: dueDate "yyyy-MM-dd", dueTime "HH:mm",
+/// completedAt / createdAt / updatedAt "yyyy-MM-dd HH:mm:ss"
 class Task {
   static const int priorityLow = 0;
   static const int priorityNormal = 1;
@@ -18,7 +18,8 @@ class Task {
   String? createdAt;
   String? updatedAt;
 
-  // Read-only extras filled by a JOIN with the lists table (for "University · 2:00 PM" and the chip colour).
+  // extra read only fields from joining the lists table
+  // (for "University · 2:00 PM" and the chip color)
   String? listName;
   String? listColor;
 
@@ -56,7 +57,7 @@ class Task {
 
   bool get hasDueDate => dueDate != null && dueDate!.isNotEmpty;
 
-  /// "Low", "Normal" or "High" for the priority chip.
+  /// "Low", "Normal" or "High" for the priority chip
   String get priorityLabel {
     if (priority == priorityLow) {
       return 'Low';
@@ -67,10 +68,10 @@ class Task {
     return 'Normal';
   }
 
-  /// True when the task is still open and its due moment has passed.
-  /// A task with a date but no time is overdue only after that whole day ends.
+  /// true if the task is still open and it's past due.
+  /// if it has a date but no time it's only overdue once that whole day is over.
   ///
-  /// [nowMinutes] is the current time as "yyyy-MM-dd HH:mm" (DbDates.nowMinutes()).
+  /// [nowMinutes] is the current time as "yyyy-MM-dd HH:mm" (DbDates.nowMinutes())
   bool isOverdue(String nowMinutes) {
     if (isCompleted || !hasDueDate) {
       return false;

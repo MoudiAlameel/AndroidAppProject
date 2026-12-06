@@ -1,43 +1,43 @@
 import 'package:flutter/material.dart';
 
-/// TAMAM colors, taken from the interface designs.
+/// app colors (from our figma designs)
 class TamamColors {
   TamamColors._();
 
-  /// Main green used for buttons, links, the logo and the splash background.
+  /// main green for buttons, links, the logo and the splash background
   static const Color primary = Color(0xFF1D7A64);
 
-  /// Light mint used behind icons, chips and previews.
+  /// light mint behind icons, chips and previews
   static const Color mint = Color(0xFFDFF0EA);
 
-  /// Page background (light gray-blue).
+  /// page background (light grayish blue)
   static const Color background = Color(0xFFF3F6F8);
 
-  /// Card and text field fill.
+  /// card + text field background
   static const Color surface = Color(0xFFFFFFFF);
 
-  /// Headings and main text.
+  /// headings and main text
   static const Color textDark = Color(0xFF13212E);
 
-  /// Subtitles, hints and secondary text.
+  /// subtitles, hints, secondary text
   static const Color textMuted = Color(0xFF6B7783);
 
-  /// Text field borders and dividers.
+  /// text field borders + dividers
   static const Color border = Color(0xFFDCE3E8);
 
-  /// Accent blue used in illustrations.
+  /// accent blue for the illustrations
   static const Color blue = Color(0xFF3A68B8);
 
-  /// Error, delete and sign-out color.
+  /// error / delete / sign out red
   static const Color error = Color(0xFFD9534F);
 
-  /// Light red behind the sign-out icon.
+  /// light red behind the sign out icon
   static const Color errorLight = Color(0xFFFDE7E6);
 
-  /// Medium-password color.
+  /// color for a medium strength password
   static const Color warning = Color(0xFFE0A100);
 
-  // Dark theme colors (from the dark Settings design).
+  // dark theme colors (from the dark settings design)
   static const Color darkPrimary = Color(0xFF2BAA8E);
   static const Color darkBackground = Color(0xFF0B1B2A);
   static const Color darkSurface = Color(0xFF1A2F43);
@@ -47,7 +47,7 @@ class TamamColors {
   static const Color darkError = Color(0xFFF08C84);
   static const Color darkMint = Color(0xFF173F3A);
 
-  /// The six colors a list can have (New list and Change color).
+  /// the 6 colors a list can be (new list + change color)
   static const List<Color> listColors = [
     Color(0xFF1D7A64), // green
     Color(0xFF3A68B8), // blue
@@ -58,13 +58,13 @@ class TamamColors {
   ];
 }
 
-/// App themes. Use them in MaterialApp:
+/// the app themes. use them in MaterialApp like:
 ///   theme: TamamTheme.light, darkTheme: TamamTheme.dark, themeMode: ...
 ///
-/// Screens that support dark mode read colors from
+/// screens that support dark mode get colors from
 /// `Theme.of(context).colorScheme`:
 ///   surface = cards, onSurface = main text, onSurfaceVariant = muted text,
-///   outlineVariant = borders, primaryContainer = mint, error = red.
+///   outlineVariant = borders, primaryContainer = mint, error = red
 class TamamTheme {
   TamamTheme._();
 

@@ -7,10 +7,10 @@ import '../widgets/list_sheets.dart';
 import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// Screen 7: Lists (the Lists tab of the bottom bar).
+/// screen 7: lists (lists tab on the bottom bar)
 ///
 /// "All tasks" row, a grid of list cards with active counts, and the
-/// New list button. Long-press a list to open List options.
+/// new list button. long press a list for list options
 class ListsScreen extends StatefulWidget {
   const ListsScreen({super.key});
 
@@ -145,7 +145,7 @@ class _ListsScreenState extends State<ListsScreen> {
       color: draft.color,
     );
     setState(() {
-      // Keep Inbox last, like the design.
+      // keep inbox at the end like in the design
       final inboxIndex = _lists.indexWhere((l) => l.isDefault);
       final updated = [..._lists];
       updated.insert(inboxIndex == -1 ? updated.length : inboxIndex, newList);
@@ -195,7 +195,7 @@ class _ListsScreenState extends State<ListsScreen> {
   }
 
   Future<void> _deleteList(TaskList list) async {
-    if (list.isDefault) return; // Inbox cannot be deleted.
+    if (list.isDefault) return; // can't delete the inbox
 
     final confirmed = await showTamamConfirmDialog(
       context,

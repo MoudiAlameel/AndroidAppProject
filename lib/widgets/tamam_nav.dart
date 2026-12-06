@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../routes.dart';
 
-/// The bottom bar: Today, Lists, Insights, Settings.
+/// the bottom bar: today, lists, insights, settings.
 ///
-/// On the home shell, pass [onSelected] to switch tabs. On a screen pushed on
-/// top of the shell (Account, a list), leave [onSelected] out: tapping a tab
-/// selects it and returns to the shell.
+/// on the home shell pass [onSelected] to switch tabs. on a screen pushed on
+/// top (account, a list) leave it out, tapping a tab picks it and goes back
+/// to the shell
 class TamamBottomNav extends StatelessWidget {
   const TamamBottomNav({
     super.key,

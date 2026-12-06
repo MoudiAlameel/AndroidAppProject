@@ -1,12 +1,13 @@
-/// One checklist item inside a task (a row of the subtasks table).
+/// one checklist item in a task (row in the subtasks table)
 class Subtask {
   final int id;
   final int taskId;
   String title;
   bool isDone;
-  final int position; // order in the checklist, starting at 0
+  final int position; // position in the checklist, starts at 0
 
-  /// For a new subtask typed into the Add / edit task form: Subtask(title: 'Rehearse demo').
+  /// for a new subtask typed in the add/edit task form, e.g.
+  /// Subtask(title: 'Rehearse demo')
   Subtask({
     this.id = 0,
     this.taskId = 0,

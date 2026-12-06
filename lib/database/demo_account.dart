@@ -1,13 +1,13 @@
 import 'database_helper.dart';
 import 'sample_data.dart';
 
-/// The built-in demo account.
+/// the built in demo account.
 ///
-/// On the very first launch (no accounts in the database yet) the app creates this account
-/// and fills it with realistic tasks dated around that day. Anyone who signs up afterwards
-/// gets their own, empty account next to it; the two never see each other's data.
+/// on the very first launch (no accounts yet) we create this account and
+/// fill it with tasks dated around that day. anyone who signs up after that
+/// gets their own empty account, they can't see each other's stuff.
 ///
-/// Call it once in main(), before runApp():
+/// call it once in main() before runApp():
 ///
 ///   Future<void> main() async {
 ///     WidgetsFlutterBinding.ensureInitialized();
@@ -15,17 +15,17 @@ import 'sample_data.dart';
 ///     runApp(const TamamApp());
 ///   }
 ///
-/// To get fresh dates (for example on demo day), clear the app's data or reinstall it.
+/// if you want fresh dates (like on demo day) clear the app data or reinstall
 class DemoAccount {
   DemoAccount._();
 
-  static const String email = 'student@iau.edu'; // sign-in is not case sensitive: Student@iau.edu works too
+  static const String email = 'student@iau.edu'; // sign in ignores case so Student@iau.edu works too
   static const String password = 'Tamam2026';
   static const String fullName = 'IAU Student';
   static const String displayName = 'Student';
 
-  /// Creates the demo account and its tasks if the database has no accounts yet.
-  /// Returns true if it was created now, false if accounts already existed.
+  /// makes the demo account + tasks if there are no accounts yet.
+  /// returns true if it made it now, false if accounts already existed
   static Future<bool> ensureCreated() async {
     final db = DatabaseHelper.instance;
     if (await db.countUsers() > 0) {

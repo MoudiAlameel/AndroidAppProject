@@ -2,28 +2,28 @@ import 'package:flutter/material.dart';
 
 import 'models/user.dart';
 
-/// Small app-wide state used by these screens.
+/// global app state that the screens share.
 ///
-/// The coding team can replace this with Provider later. Each notifier is a
-/// plain ValueNotifier, so a ChangeNotifierProvider can wrap it directly.
+/// we might switch to Provider later. everything here is just a ValueNotifier
+/// so it should be easy to wrap in a ChangeNotifierProvider if we do
 class AppState {
   AppState._();
 
-  /// Light / Dark / System, chosen on the Settings screen.
-  /// main.dart listens to it and rebuilds MaterialApp.
+  /// light / dark / system from the settings screen.
+  /// main.dart listens to this and rebuilds MaterialApp when it changes
   static final ValueNotifier<ThemeMode> themeMode = ValueNotifier(
     ThemeMode.system,
   );
 
-  /// Which bottom-navigation tab is selected (0 Today, 1 Lists, 2 Insights,
-  /// 3 Settings). Screens pushed on top of the shell (Account, a list) set
-  /// it and pop back to the shell.
+  /// which bottom nav tab is open (0 = today, 1 = lists, 2 = insights,
+  /// 3 = settings). screens pushed on top (account, a list) set this and
+  /// then pop back to the shell
   static final ValueNotifier<int> homeTab = ValueNotifier(0);
 
   static final ValueNotifier<int?> currentUserId = ValueNotifier(null);
   static final ValueNotifier<User?> dbUser = ValueNotifier(null);
 
-  /// The signed-in user shown on Settings and Account.
+  /// the logged in user (shown on settings + account)
   static final ValueNotifier<AppUser> user = ValueNotifier(
     const AppUser(name: 'Ruby Ahmed', email: 'ruby@student.edu'),
   );
@@ -48,7 +48,7 @@ class AppState {
   }
 }
 
-/// The person using the app.
+/// the person using the app
 class AppUser {
   const AppUser({required this.name, required this.email, this.displayName});
 
@@ -56,7 +56,7 @@ class AppUser {
   final String email;
   final String? displayName;
 
-  /// First letter of the name, for the round avatar.
+  /// first letter of the name for the avatar circle
   String get initial {
     final trimmed = firstName.trim();
     if (trimmed.isNotEmpty) {
@@ -66,7 +66,8 @@ class AppUser {
     return fallback.isEmpty ? '?' : fallback.characters.first.toUpperCase();
   }
 
-  /// Display name if set, otherwise first word of the name ("Ruby" from "Ruby Ahmed").
+  /// display name if they set one, otherwise just the first word of the
+  /// full name ("Ruby Ahmed" -> "Ruby")
   String get firstName {
     final custom = displayName?.trim() ?? '';
     if (custom.isNotEmpty) return custom;
@@ -82,10 +83,10 @@ class AppUser {
       );
 }
 
-/// A task list (University, Personal, Inbox, ...).
+/// a task list (University, Personal, Inbox, etc).
 ///
-/// Mirrors the `lists` table in the report: id, name, color, is_default.
-/// The counts come from the `tasks` table.
+/// matches the lists table from our report: id, name, color, is_default.
+/// the counts come from the tasks table
 class TaskList {
   const TaskList({
     required this.id,
@@ -102,7 +103,7 @@ class TaskList {
   final Color color;
   final IconData icon;
 
-  /// True only for Inbox. The default list cannot be renamed or deleted.
+  /// only true for Inbox. you can't rename or delete the default list
   final bool isDefault;
   final int activeCount;
   final int completedCount;

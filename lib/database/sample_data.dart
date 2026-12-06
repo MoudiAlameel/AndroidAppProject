@@ -3,13 +3,14 @@ import '../models/task.dart';
 import 'database_helper.dart';
 import 'db_dates.dart';
 
-/// Demo data, dated around the REAL current day, so the Today screen, the overdue banner
-/// and the Completed tasks history look alive whenever it is loaded.
+/// demo data dated around the actual current day, so the today screen,
+/// overdue banner and completed history always look filled in.
 ///
-/// DemoAccount.ensureCreated() calls it once, on the first launch, for student@iau.edu.
+/// DemoAccount.ensureCreated() calls this once on first launch for
+/// student@iau.edu.
 ///
-/// Result (any day you run it): today has 8 tasks with 3 done, 2 tasks are overdue,
-/// 17 tasks are active, and 14 tasks were completed over the last 6 days.
+/// what you get (any day): today has 8 tasks with 3 done, 2 overdue,
+/// 17 active, and 14 completed over the last 6 days
 class SampleData {
   static const int _low = Task.priorityLow;
   static const int _normal = Task.priorityNormal;
@@ -21,8 +22,8 @@ class SampleData {
 
   SampleData._(this._db, this._now) : _today = DateTime(_now.year, _now.month, _now.day);
 
-  /// Loads the demo tasks for this account, dated around today.
-  /// Returns false (and does nothing) if the account already has tasks.
+  /// loads the demo tasks for this account around today's date.
+  /// returns false (and does nothing) if the account already has tasks
   static Future<bool> load(int userId, {DateTime? now}) async {
     final db = DatabaseHelper.instance;
     final existing = await db.searchTasks(userId);
@@ -39,7 +40,7 @@ class SampleData {
     final personal = await _listOrInbox(userId, 'Personal', inbox);
     final shopping = await _listOrInbox(userId, 'Shopping', inbox);
 
-    // ---------- University: 8 open, 4 done ----------
+    // -- university: 8 open, 4 done --
     await _open(uni, 'Review mobile slides', 0, _laterToday('14:00'), _high, 'Lecture 8 (SQLite) and Lecture 9.', 3);
     await _open(uni, 'Submit lab', 0, _laterToday('17:00'), _high, null, 4);
     await _open(uni, 'Mobile project demo', 1, '18:00', _high,
@@ -56,7 +57,7 @@ class SampleData {
     await _done(uni, 'Submit Java quiz', -2, '12:00', _high, _daysAgo(2, 11, 40));
     await _done(uni, 'Group meeting with team', -1, '13:00', _normal, _daysAgo(1, 14, 0));
 
-    // ---------- Personal: 4 open, 5 done ----------
+    // -- personal: 4 open, 5 done --
     await _open(personal, 'Pay phone bill', -1, null, _normal, null, 4); // overdue
     await _open(personal, 'Call grandmother', 0, _laterToday('19:00'), _normal, null, 2);
     await _open(personal, 'Book dentist appointment', null, null, _low, null, 3);
@@ -67,7 +68,7 @@ class SampleData {
     await _done(personal, 'Clean desk', -1, null, _low, _daysAgo(1, 21, 0));
     await _done(personal, 'Renew gym membership', -4, null, _normal, _daysAgo(4, 17, 0));
 
-    // ---------- Shopping: 3 open, 3 done ----------
+    // -- shopping: 3 open, 3 done --
     await _open(shopping, 'Buy notebooks', 0, null, _normal, null, 2);
     await _open(shopping, 'Buy printer ink', 2, null, _normal, null, 1);
     await _open(shopping, 'Groceries for the week', 3, null, _normal, null, 1, ['+Milk', '+Bread', '+Eggs', '+Fruit']);
@@ -75,17 +76,17 @@ class SampleData {
     await _done(shopping, 'Buy USB cable', -2, null, _low, _daysAgo(2, 17, 15));
     await _done(shopping, 'Coffee beans', -5, null, _low, _daysAgo(5, 18, 50));
 
-    // ---------- Inbox: 2 open, 2 done ----------
+    // -- inbox: 2 open, 2 done --
     await _open(inbox, 'Reply to group chat about the report', 0, null, _low, null, 1);
     await _open(inbox, 'Ideas for graduation project', null, null, _low, 'Collect three topic ideas.', 3);
     await _done(inbox, 'Return library book', 0, null, _normal, _earlierToday(45));
     await _done(inbox, 'Charge power bank', null, null, _low, _daysAgo(1, 22, 30));
   }
 
-  // ---------- helpers ----------
+  // -- helpers --
 
-  /// An open task. Subtask titles starting with "+" are open; others are ticked.
-  /// dueInDays: days from today (0 = today, -1 = yesterday), or null for no date.
+  /// open task. subtasks starting with "+" are open, the rest are checked.
+  /// dueInDays = days from today (0 today, -1 yesterday), null = no date
   Future<void> _open(int listId, String title, int? dueInDays, String? time, int priority, String? notes,
       int createdDaysAgo,
       [List<String> subtasks = const []]) async {
@@ -94,7 +95,7 @@ class SampleData {
     await _backdate(id, created, null);
   }
 
-  /// A task that was completed at completedAt.
+  /// a task that was completed at completedAt
   Future<void> _done(int listId, String title, int? dueInDays, String? time, int priority, DateTime completedAt) async {
     final id = await _add(listId, title, dueInDays, time, priority, null, const []);
     final completed = DbDates.formatTimestamp(completedAt);
@@ -115,7 +116,7 @@ class SampleData {
     return _db.addTask(task, list);
   }
 
-  // Sample rows get believable "added" times instead of all being "just now".
+  // give the sample rows realistic "added" times instead of all "just now"
   Future<void> _backdate(int taskId, DateTime createdAt, String? updatedAt) async {
     final created = DbDates.formatTimestamp(createdAt.isAfter(_now) ? _now : createdAt);
     final database = await _db.database;
@@ -127,14 +128,15 @@ class SampleData {
     );
   }
 
-  /// The given time if it is still ahead today; otherwise no time, so the task does not turn overdue.
+  /// returns the time if it's still later today, otherwise null so the task
+  /// doesn't show up as overdue
   String? _laterToday(String time) {
     final parts = time.split(':');
     final at = DateTime(_today.year, _today.month, _today.day, int.parse(parts[0]), int.parse(parts[1]));
     return at.isAfter(_now) ? time : null;
   }
 
-  /// A moment earlier today (never before midnight).
+  /// some time earlier today (never before midnight)
   DateTime _earlierToday(int minutesAgo) {
     final t = _now.subtract(Duration(minutes: minutesAgo));
     final midnight = DateTime(_today.year, _today.month, _today.day, 0, 1);

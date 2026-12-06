@@ -1,9 +1,10 @@
-/// One import for everything the screens need from the database:
+/// one import for all the db stuff the screens need:
 ///
 ///   import '../database/tamam_database.dart';
 ///
-/// gives DatabaseHelper, SessionManager, DbDates, DemoAccount, Task, TaskList, User and Subtask.
-/// (PasswordUtils and SampleData are left out on purpose: only the database code uses them.)
+/// gives you DatabaseHelper, SessionManager, DbDates, DemoAccount, Task,
+/// TaskList, User and Subtask. (PasswordUtils and SampleData aren't exported
+/// on purpose, only the db code uses them)
 library;
 
 export '../models/subtask.dart';

@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 
-/// Green check circle followed by the "TAMAM" wordmark (top of Welcome and
-/// Sign in).
+/// green check circle + "TAMAM" text (top of welcome and sign in)
 class TamamLogo extends StatelessWidget {
   const TamamLogo({super.key, this.size = 52});
 
@@ -43,7 +42,7 @@ class TamamLogo extends StatelessWidget {
   }
 }
 
-/// Bold label above a text field ("Email", "Password", ...).
+/// bold label above a text field ("Email", "Password", etc)
 class FieldLabel extends StatelessWidget {
   const FieldLabel(this.text, {super.key});
 
@@ -58,7 +57,7 @@ class FieldLabel extends StatelessWidget {
   }
 }
 
-/// Password field with the eye button that shows or hides the text.
+/// password field with the eye button to show/hide it
 class PasswordField extends StatefulWidget {
   const PasswordField({
     super.key,
@@ -78,8 +77,8 @@ class PasswordField extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final Iterable<String>? autofillHints;
 
-  /// Optional icon shown next to the eye button (for example a check mark
-  /// when "Confirm password" matches).
+  /// optional icon next to the eye button (like a check mark when confirm
+  /// password matches)
   final Widget? trailingWhenHidden;
 
   @override
@@ -124,7 +123,7 @@ class _PasswordFieldState extends State<PasswordField> {
   }
 }
 
-/// Full-width green button that shows a spinner while [loading] is true.
+/// full width green button, shows a spinner while [loading] is true
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -155,7 +154,7 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// "Don't have an account? Sign up" style row.
+/// the "Don't have an account? Sign up" row
 class AuthSwitchRow extends StatelessWidget {
   const AuthSwitchRow({
     super.key,
@@ -195,7 +194,7 @@ class AuthSwitchRow extends StatelessWidget {
   }
 }
 
-/// Four bars plus a label that show how strong the password is (Sign up).
+/// 4 bars + a label showing how strong the password is (sign up)
 class PasswordStrengthMeter extends StatelessWidget {
   const PasswordStrengthMeter({super.key, required this.strength});
 
@@ -248,7 +247,7 @@ class PasswordStrengthMeter extends StatelessWidget {
   }
 }
 
-/// Round green avatar with the user's first letter.
+/// round green avatar with the user's first letter
 class Avatar extends StatelessWidget {
   const Avatar({super.key, required this.initial, this.size = 64});
 

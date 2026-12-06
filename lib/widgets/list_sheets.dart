@@ -4,7 +4,7 @@ import '../app_state.dart';
 import '../theme/tamam_theme.dart';
 import 'tamam_widgets.dart';
 
-/// Name and color chosen in the New list sheet.
+/// name + color picked in the new list sheet
 class ListDraft {
   const ListDraft({required this.name, required this.color});
 
@@ -12,13 +12,13 @@ class ListDraft {
   final Color color;
 }
 
-/// Screen 8: New list (bottom sheet).
+/// screen 8: new list (bottom sheet)
 ///
-/// Also used to rename a list: pass [existing] and the sheet opens filled in
-/// with "Save" instead of "Create list".
+/// also used for renaming: pass [existing] and it opens filled in with
+/// "Save" instead of "Create list".
 ///
-/// [takenNames] are the names of the other lists, used to block duplicates.
-/// Returns the new name and color, or null if the user cancelled.
+/// [takenNames] = the other lists' names, so we can block duplicates.
+/// returns the new name + color, or null if they cancel
 Future<ListDraft?> showNewListSheet(
   BuildContext context, {
   required Iterable<String> takenNames,
@@ -92,7 +92,7 @@ class _NewListSheetState extends State<_NewListSheet> {
         : _name.text.trim();
 
     return Padding(
-      // Move the sheet up when the keyboard opens.
+      // push the sheet up when the keyboard opens
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -208,7 +208,7 @@ class _NewListSheetState extends State<_NewListSheet> {
   }
 }
 
-/// Row of the six list colors. The selected one has a ring around it.
+/// row of the 6 list colors, the selected one gets a ring
 class ColorPickerRow extends StatelessWidget {
   const ColorPickerRow({
     super.key,
@@ -227,8 +227,8 @@ class ColorPickerRow extends StatelessWidget {
     const gap = 8.0;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Shrink the dots on narrow screens so all six fit on one row.
-        // Each dot has a 4 px ring around it (8 px in total).
+        // make the dots smaller on narrow screens so all 6 fit in one row.
+        // each dot has a 4px ring around it (8px total)
         final fit = (constraints.maxWidth - gap * (count - 1)) / count - 8;
         final dotSize = fit < size ? fit : size;
         return Row(
@@ -290,7 +290,7 @@ class _ColorDot extends StatelessWidget {
   }
 }
 
-/// What the user picked in the List options sheet.
+/// what the user picked in the list options sheet
 sealed class ListOption {
   const ListOption();
 }
@@ -308,10 +308,10 @@ class DeleteListOption extends ListOption {
   const DeleteListOption();
 }
 
-/// Screen 9: List options (long-press menu on a list).
+/// screen 9: list options (long press menu on a list)
 ///
-/// Rename, change color or delete. Inbox ([TaskList.isDefault]) cannot be
-/// renamed or deleted. Returns null when closed without a choice.
+/// rename, change color or delete. inbox ([TaskList.isDefault]) can't be
+/// renamed or deleted. returns null if closed without picking anything
 Future<ListOption?> showListOptionsSheet(BuildContext context, TaskList list) {
   return showModalBottomSheet<ListOption>(
     context: context,

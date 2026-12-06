@@ -6,9 +6,9 @@ import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// Screen 3: Sign in.
+/// screen 3: sign in
 ///
-/// Email and password, and a link to Sign up.
+/// email + password, and a link to sign up
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
 

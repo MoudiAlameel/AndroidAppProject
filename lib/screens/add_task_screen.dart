@@ -35,8 +35,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   final List<Subtask> _subtasks = [];
   bool _saving = false;
 
-  // The due date/time the task had when the edit screen opened. An old task
-  // can keep its past due date, but a new or changed due date must be ahead.
+  // due date/time the task had when we opened it for editing. old tasks can
+  // keep a past date, but a new or changed date has to be in the future
   DateTime? _originalDueDate;
   TimeOfDay? _originalDueTime;
 
@@ -108,8 +108,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    // New tasks can't be due in the past. When editing, the task's own
-    // (possibly past) date stays selectable so it can be kept.
+    // new tasks can't be due in the past. when editing, the task's own date
+    // stays pickable (even if it's past) so you can keep it
     var firstDate = today;
     if (_originalDueDate != null && _originalDueDate!.isBefore(today)) {
       firstDate = _originalDueDate!;
@@ -153,7 +153,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   bool get _dueChanged =>
       _dueDate != _originalDueDate || _dueTime != _originalDueTime;
 
-  /// True when the chosen due date (and time, if set) is before now.
+  /// true if the picked due date (and time if there is one) already passed
   bool get _dueIsInPast {
     if (_dueDate == null) return false;
     final now = DateTime.now();
@@ -175,7 +175,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
-    // Don't lose a step that was typed but not added with the + button.
+    // if they typed a subtask but didn't hit +, add it instead of losing it
     _addSubtaskRow();
     if (!_formKey.currentState!.validate()) return;
     if (_dueChanged && _dueIsInPast) {

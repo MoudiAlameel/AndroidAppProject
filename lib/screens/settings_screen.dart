@@ -6,9 +6,9 @@ import '../services/tamam_backend.dart';
 import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// Screen 22: Settings (the Settings tab of the bottom bar).
+/// screen 22: settings (settings tab on the bottom bar)
 ///
-/// Profile, Light / Dark / System theme, data tools and About.
+/// profile, light/dark/system theme, data stuff and about
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -77,7 +77,7 @@ class SettingsScreen extends StatelessWidget {
               child: Text('Settings', style: textTheme.headlineLarge),
             ),
 
-            // Profile
+            // profile
             ValueListenableBuilder<AppUser>(
               valueListenable: AppState.user,
               builder: (context, user, _) => _SettingsCard(
@@ -110,7 +110,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Appearance
+            // appearance
             _SettingsCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,7 +129,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Your data
+            // your data
             _SettingsCard(
               padding: const EdgeInsets.fromLTRB(20, 18, 8, 8),
               child: Column(
@@ -162,7 +162,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Reset
+            // reset
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: cs.error,
@@ -180,7 +180,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // About
+            // about
             _SettingsCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,8 +237,8 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// Light / Dark / System switch. Changes AppState.themeMode, which
-/// MaterialApp listens to.
+/// light / dark / system switch. sets AppState.themeMode which MaterialApp
+/// listens to
 class _ThemePicker extends StatelessWidget {
   const _ThemePicker();
 

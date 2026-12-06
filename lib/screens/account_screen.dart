@@ -8,9 +8,9 @@ import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_nav.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// Screen 23: Account.
+/// screen 23: account
 ///
-/// Manage the account and its data on this device.
+/// manage your account + data on this phone
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
 
@@ -244,7 +244,7 @@ class _ActionRow extends StatelessWidget {
   }
 }
 
-/// Change password: current password, new password and confirm.
+/// change password dialog: current, new, and confirm
 class _ChangePasswordDialog extends StatefulWidget {
   const _ChangePasswordDialog();
 

@@ -1,7 +1,7 @@
-/// One list such as University, Personal, Shopping or Inbox (a row of the lists table).
-/// Named TaskList so it does not clash with Dart's own List.
+/// one list like University, Personal, Shopping or Inbox (row in the lists
+/// table). called TaskList so it doesn't clash with dart's List
 class TaskList {
-  // The six swatches on the New list sheet, plus the Inbox colour.
+  // the 6 colors on the new list sheet + the inbox color
   static const String colorGreen = '#1E7B65';
   static const String colorBlue = '#3D6FD9';
   static const String colorPurple = '#7E57C2';
@@ -18,7 +18,7 @@ class TaskList {
     colorYellow,
   ];
 
-  // Icon keys for the starter lists; lists the user creates have no icon (null).
+  // icon keys for the starter lists. lists the user makes don't get one (null)
   static const String iconInbox = 'inbox';
   static const String iconUniversity = 'school';
   static const String iconPersonal = 'leaf';
@@ -34,7 +34,7 @@ class TaskList {
   final bool isInbox;
   final String createdAt;
 
-  // Filled in by DatabaseHelper when lists are loaded (not stored as columns).
+  // set by DatabaseHelper when the lists load (not actual columns)
   final int activeCount;
   final int completedCount;
 
@@ -62,9 +62,9 @@ class TaskList {
         completedCount: (map['completed_count'] as int?) ?? 0,
       );
 
-  /// "8 active · 4 completed" line on the List details header.
+  /// the "8 active · 4 completed" line on the list details header
   String get countsLine => '$activeCount active · $completedCount completed';
 
-  /// The colour as an ARGB number for Flutter: Color(list.colorValue).
+  /// the color as an ARGB int so you can do Color(list.colorValue)
   int get colorValue => int.parse('FF${color.substring(1)}', radix: 16);
 }

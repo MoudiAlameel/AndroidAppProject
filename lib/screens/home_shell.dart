@@ -7,10 +7,10 @@ import 'lists_screen.dart';
 import 'settings_screen.dart';
 import 'today_screen.dart';
 
-/// The main screen after sign in: the bottom bar and its four tabs.
+/// main screen after signing in: bottom bar + its 4 tabs.
 ///
-/// Today and Insights belong to other teammates. Pass their screens in
-/// [today] and [insights]; until then a placeholder is shown.
+/// today and insights are being made by other teammates. pass their screens
+/// in [today] and [insights], until then it shows a placeholder
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key, this.today, this.insights});
 
@@ -40,7 +40,7 @@ class HomeShell extends StatelessWidget {
   }
 }
 
-/// Simple stand-in for a screen another teammate is building.
+/// placeholder for a screen someone else is still building
 class PlaceholderScreen extends StatelessWidget {
   const PlaceholderScreen({super.key, required this.title});
 

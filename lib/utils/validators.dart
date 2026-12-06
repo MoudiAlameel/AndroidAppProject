@@ -1,7 +1,7 @@
-/// Form validators shared by the sign in and sign up screens.
+/// form validators for sign in / sign up (and a few other forms).
 ///
-/// Each validator returns `null` when the value is valid, or an error message
-/// that the TextFormField shows under the field.
+/// each one returns null if the value is fine, or an error message that
+/// shows up under the field
 class Validators {
   Validators._();
 
@@ -9,16 +9,16 @@ class Validators {
     r'^[\w.+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$',
   );
 
-  /// Minimum password length. Firebase needs at least 6; TAMAM asks for 8.
+  /// min password length. firebase needs 6 but we're doing 8
   static const int minPasswordLength = 8;
 
-  /// Maximum password length, so a pasted wall of text is rejected.
+  /// max password length so people can't paste in a huge wall of text
   static const int maxPasswordLength = 64;
 
-  /// Any letter in any language (so Arabic names work too).
+  /// matches a letter in any language (so arabic names work)
   static final RegExp _letterPattern = RegExp(r'\p{L}', unicode: true);
 
-  /// Display name on the Welcome screen. It is optional, so empty is fine.
+  /// display name on the welcome screen. it's optional so empty is ok
   static String? optionalName(String? value) {
     final name = value?.trim() ?? '';
     if (name.isEmpty) return null;
@@ -43,13 +43,13 @@ class Validators {
     return null;
   }
 
-  /// Used on Sign in: we only check that a password was typed.
+  /// for sign in, just checks they actually typed a password
   static String? passwordRequired(String? value) {
     if (value == null || value.isEmpty) return 'Please enter your password';
     return null;
   }
 
-  /// Used on Sign up: checks the password is strong enough to create.
+  /// for sign up, makes sure the password is strong enough
   static String? newPassword(String? value) {
     final password = value ?? '';
     if (password.isEmpty) return 'Please enter a password';
@@ -73,7 +73,7 @@ class Validators {
   }
 }
 
-/// Password strength from 0 (empty) to 4 (very strong), shown as 4 bars.
+/// password strength from 0 (empty) to 4 (very strong), shown as 4 bars
 enum PasswordStrength {
   none(0, ''),
   weak(1, 'Weak password'),

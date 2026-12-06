@@ -1,7 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Small settings kept in SharedPreferences (not in SQLite):
-/// who is signed in, the Light / Dark / System theme, and first-launch state.
+/// small stuff we keep in SharedPreferences instead of sqlite:
+/// who's logged in, the light/dark/system theme, and first launch state
 ///
 ///   final session = await SessionManager.create();
 ///   if (session.isSignedIn) { ... }
@@ -23,23 +23,23 @@ class SessionManager {
     return SessionManager._(await SharedPreferences.getInstance());
   }
 
-  // ---------- Signed-in user ----------
+  // -- logged in user --
 
   Future<void> signIn(int userId) async {
     await _prefs.setInt(_keyUserId, userId);
   }
 
-  /// The signed-in user's id, or null if nobody is signed in.
+  /// id of the logged in user, or null if nobody is
   int? get userId => _prefs.getInt(_keyUserId);
 
   bool get isSignedIn => userId != null;
 
-  /// Sign out: forgets who is signed in. The user's tasks stay in the database.
+  /// sign out = forget who's logged in. their tasks stay in the db
   Future<void> signOut() async {
     await _prefs.remove(_keyUserId);
   }
 
-  // ---------- Theme (Settings > Appearance) ----------
+  // -- theme (settings > appearance) --
 
   Future<void> setTheme(String theme) async {
     await _prefs.setString(_keyTheme, theme);
@@ -47,12 +47,12 @@ class SessionManager {
 
   String get theme => _prefs.getString(_keyTheme) ?? themeSystem;
 
-  // ---------- Welcome screen ----------
+  // -- welcome screen --
 
-  /// True until the Welcome screen has been completed once on this device.
+  /// true until the welcome screen has been finished once on this phone
   bool get shouldShowWelcome => !(_prefs.getBool(_keyWelcomeDone) ?? false);
 
-  /// Saves the optional "What should we call you?" name and marks Welcome as done.
+  /// saves the optional "what should we call you?" name and marks welcome as done
   Future<void> finishWelcome(String? name) async {
     await _prefs.setBool(_keyWelcomeDone, true);
     if (name == null || name.trim().isEmpty) {
@@ -62,6 +62,7 @@ class SessionManager {
     }
   }
 
-  /// The name typed on the Welcome screen, or null. Pass it to registerUser as the display name.
+  /// the name from the welcome screen (or null). pass it to registerUser as
+  /// the display name
   String? get welcomeName => _prefs.getString(_keyWelcomeName);
 }

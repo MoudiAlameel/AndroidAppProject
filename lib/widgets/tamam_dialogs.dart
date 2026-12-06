@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Centered confirm dialog in the TAMAM style: round icon, title, message,
-/// and Cancel / action buttons side by side.
+/// centered confirm dialog in our style: round icon, title, message, and
+/// cancel / action buttons next to each other.
 ///
-/// Returns true when the action button is pressed, false otherwise
-/// (Cancel, tap outside, or back button).
+/// returns true if they press the action button, false otherwise
+/// (cancel, tapping outside, or back)
 Future<bool> showTamamConfirmDialog(
   BuildContext context, {
   required IconData icon,
@@ -26,9 +26,9 @@ Future<bool> showTamamConfirmDialog(
   return result ?? false;
 }
 
-/// Screen 24: Sign out confirmation.
+/// screen 24: sign out confirmation
 ///
-/// Returns true if the user pressed "Sign out".
+/// returns true if they pressed "Sign out"
 Future<bool> showSignOutDialog(BuildContext context) {
   return showTamamConfirmDialog(
     context,
@@ -130,9 +130,9 @@ class _TamamConfirmDialog extends StatelessWidget {
   }
 }
 
-/// Dialog with one validated text field (for example "Edit profile").
+/// dialog with one text field + validation (like "Edit profile").
 ///
-/// Returns the trimmed text, or null if the user cancelled.
+/// returns the trimmed text, or null if they cancel
 Future<String?> showTextInputDialog(
   BuildContext context, {
   required String title,

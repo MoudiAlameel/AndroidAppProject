@@ -6,10 +6,10 @@ import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// Screen 4: Sign up (Create account).
+/// screen 4: sign up (create account)
 ///
-/// Full name, email, password with a strength meter, confirm password and
-/// the terms checkbox.
+/// full name, email, password with the strength meter, confirm password
+/// and the terms checkbox
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
@@ -95,7 +95,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   void _goToSignIn() {
-    // Sign up is opened from Sign in, so going back returns there.
+    // sign up is opened from sign in so going back goes there
     final navigator = Navigator.of(context);
     if (navigator.canPop()) {
       navigator.pop();

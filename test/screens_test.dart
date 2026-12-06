@@ -22,7 +22,7 @@ import 'package:tamam/screens/welcome_screen.dart';
 import 'package:tamam/theme/tamam_theme.dart';
 import 'package:tamam/utils/validators.dart';
 
-/// Wraps a screen in a MaterialApp with the TAMAM theme and simple routes.
+/// puts a screen in a MaterialApp with our theme and some simple routes
 Widget wrap(Widget screen, {ThemeMode mode = ThemeMode.light}) {
   return MaterialApp(
     theme: TamamTheme.light,
@@ -76,10 +76,10 @@ Future<void> longPressText(WidgetTester tester, String text) async {
   await settle(tester);
 }
 
-/// Scrolls until [text] is on screen and returns its finder.
+/// scrolls until [text] is on screen and returns the finder
 Future<Finder> reveal(WidgetTester tester, String text) async {
   if (find.text(text).evaluate().isEmpty) {
-    // The item may be outside a lazy list: scroll down, then up, to it.
+    // it might be off screen in a lazy list so scroll down then up to find it
     final scrollable = find.byType(Scrollable).first;
     try {
       await tester.dragUntilVisible(
@@ -125,8 +125,8 @@ void initializeTestSqlite() {
 }
 
 void main() {
-  // Widget actions and SQLite run in real time, including password hashing
-  // in its own isolate.
+  // widget actions + sqlite run in real time here, including password
+  // hashing in its own isolate
   LiveTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
       LiveTestWidgetsFlutterBindingFramePolicy.onlyPumps;
   databaseFactory = createDatabaseFactoryFfi(ffiInit: initializeTestSqlite);
@@ -251,7 +251,7 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
 
-    // Forgot password and Google sign-in were removed.
+    // we removed forgot password and google sign in
     expect(find.text('Forgot password?'), findsNothing);
     expect(find.text('Continue with Google'), findsNothing);
 
@@ -353,12 +353,12 @@ void main() {
     expect(find.text('Your lists'), findsOneWidget);
     expect(find.text('17 active'), findsOneWidget);
 
-    // Empty name is blocked.
+    // empty name gets blocked
     await tapText(tester, 'New list');
     await tapText(tester, 'Create list');
     expect(find.text('Please enter a list name'), findsOneWidget);
 
-    // Duplicate name is blocked (case-insensitive).
+    // duplicate name gets blocked (ignores case)
     await tester.enterText(find.byType(TextFormField), 'university');
     await tester.pump();
     expect(find.text('You already have a list with this name'), findsOneWidget);
@@ -369,13 +369,13 @@ void main() {
     await tapText(tester, 'Create list');
     expect(find.text('Graduation project'), findsOneWidget);
 
-    // Inbox cannot be renamed or deleted.
+    // can't rename or delete inbox
     await longPressText(tester, 'Inbox');
     expect(find.text('Rename list'), findsNothing);
     expect(find.text('Delete list'), findsNothing);
     await tapText(tester, 'Close');
 
-    // Delete Shopping: its 2 active tasks move to Inbox (3 -> 5).
+    // delete shopping: its 2 active tasks move to inbox (3 -> 5)
     await longPressText(tester, 'Shopping');
     await tapText(tester, 'Delete list');
     expect(find.text('Delete "Shopping"?'), findsOneWidget);
@@ -384,7 +384,7 @@ void main() {
     expect(find.text('5 active'), findsOneWidget);
     expect(await reveal(tester, '17 active'), findsOneWidget);
 
-    // Rename Personal.
+    // rename personal
     await longPressText(tester, 'Personal');
     await tapText(tester, 'Rename list');
     expect(find.text('Rename list'), findsOneWidget);
@@ -429,7 +429,7 @@ void main() {
     await tester.pumpWidget(const TamamApp());
     await waitForWelcome(tester);
 
-    // Welcome -> Sign in -> Home.
+    // welcome -> sign in -> home
     await tapText(tester, 'Let’s plan');
     await tester.enterText(
       find.byType(TextFormField).first,
@@ -442,7 +442,7 @@ void main() {
     await tapText(tester, 'Lists');
     expect(find.text('Your lists'), findsOneWidget);
 
-    // Open a list, then use the bottom bar to jump to Settings.
+    // open a list then use the bottom bar to go to settings
     await tapText(tester, 'University');
     expect(find.text('Nothing here yet'), findsOneWidget);
     await tapText(tester, 'Settings');

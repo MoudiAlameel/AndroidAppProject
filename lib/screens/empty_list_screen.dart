@@ -8,16 +8,15 @@ import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_nav.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// Screen 11: Empty list state.
+/// screen 11: empty list state
 ///
-/// [EmptyListState] is the reusable part (illustration, text and
-/// "Add task" button). The List details screen (screen 10) can show it when
-/// a tab has no tasks:
+/// [EmptyListState] is the reusable part (picture, text and the "Add task"
+/// button). list details (screen 10) can show it when a tab is empty:
 ///
 ///   tasks.isEmpty ? EmptyListState(onAddTask: ...) : ListView(...)
 ///
 /// [EmptyListScreen] is a full screen around it (header, tabs, bottom bar)
-/// that the app opens for a list with no tasks until List details is ready.
+/// that we open for empty lists until list details is finished
 class EmptyListState extends StatelessWidget {
   const EmptyListState({
     super.key,
@@ -29,7 +28,7 @@ class EmptyListState extends StatelessWidget {
   final String title;
   final String message;
 
-  /// Hide the button by passing null (for example on the Completed tab).
+  /// pass null to hide the button (like on the completed tab)
   final VoidCallback? onAddTask;
 
   @override
@@ -77,7 +76,7 @@ class EmptyListState extends StatelessWidget {
   }
 }
 
-/// Mint circle with a blank note card, drawn with widgets.
+/// mint circle with a blank note card, made with widgets
 class _EmptyIllustration extends StatelessWidget {
   const _EmptyIllustration({required this.color, required this.background});
 
@@ -126,7 +125,7 @@ class _EmptyIllustration extends StatelessWidget {
 
 enum _TaskFilter { all, active, completed }
 
-/// A list screen that shows [EmptyListState]. Opened with
+/// list screen that shows [EmptyListState]. open it with
 ///   Navigator.pushNamed(context, Routes.listDetails, arguments: taskList);
 class EmptyListScreen extends StatefulWidget {
   const EmptyListScreen({super.key, required this.list});

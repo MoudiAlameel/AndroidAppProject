@@ -8,21 +8,21 @@ import '../models/user.dart';
 import 'db_dates.dart';
 import 'password_utils.dart';
 
-/// TAMAM's SQLite database, tamam.db, opened with the sqflite package.
+/// our sqlite database (tamam.db) using sqflite.
 ///
-/// It creates the four tables (users, lists, tasks, subtasks) and gives the screens
-/// one method for every read and write they need. Every method is async:
+/// it makes the 4 tables (users, lists, tasks, subtasks) and has a method for
+/// basically every read/write the screens need. everything is async, e.g.
 ///
 ///   final db = DatabaseHelper.instance;
 ///   final userId = await db.registerUser('Ruby Ahmed', 'Ruby', 'ruby@student.edu', 'secret123');
 ///
-/// Dates are stored as text in the formats described in DbDates.
+/// dates are saved as text, see DbDates for the formats
 class DatabaseHelper {
-  // ===================== Database info =====================
+  // ---- db info ----
   static const String dbName = 'tamam.db';
   static const int dbVersion = 1;
 
-  // ===================== Table and column names =====================
+  // ---- table + column names ----
   static const String tableUsers = 'users';
   static const String colUserId = 'user_id';
   static const String colFullName = 'full_name';
@@ -30,7 +30,7 @@ class DatabaseHelper {
   static const String colEmail = 'email';
   static const String colPasswordHash = 'password_hash';
   static const String colPasswordSalt = 'password_salt';
-  static const String colCreatedAt = 'created_at'; // also in lists and tasks
+  static const String colCreatedAt = 'created_at'; // lists and tasks have this too
 
   static const String tableLists = 'lists';
   static const String colListId = 'list_id';
@@ -41,7 +41,7 @@ class DatabaseHelper {
 
   static const String tableTasks = 'tasks';
   static const String colTaskId = 'task_id';
-  static const String colTitle = 'title'; // also in subtasks
+  static const String colTitle = 'title'; // subtasks use this too
   static const String colNotes = 'notes';
   static const String colDueDate = 'due_date';
   static const String colDueTime = 'due_time';
@@ -55,7 +55,7 @@ class DatabaseHelper {
   static const String colIsDone = 'is_done';
   static const String colPosition = 'position';
 
-  // ===================== Filters and sort orders =====================
+  // ---- filters + sort orders ----
   static const int statusAll = 0;
   static const int statusActive = 1;
   static const int statusCompleted = 2;
@@ -69,7 +69,7 @@ class DatabaseHelper {
   static const int sortTitle = 3;
   static const int sortCompletedDate = 4;
 
-  // ===================== CREATE TABLE statements (same as schema.sql) =====================
+  // ---- create table statements (same as schema.sql) ----
   static const String _createUsers = "CREATE TABLE users (user_id INTEGER PRIMARY KEY AUTOINCREMENT, "
       "full_name TEXT NOT NULL, display_name TEXT, email TEXT NOT NULL UNIQUE COLLATE NOCASE, "
       "password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, "
@@ -81,7 +81,7 @@ class DatabaseHelper {
       "created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')), UNIQUE (user_id, name), "
       "FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE)";
 
-  // Every user has exactly one Inbox.
+  // each user gets exactly one inbox
   static const String _createIndexOneInbox =
       "CREATE UNIQUE INDEX idx_lists_one_inbox ON lists (user_id) WHERE is_inbox = 1";
 
@@ -119,30 +119,31 @@ class DatabaseHelper {
     _createIndexSubtasksTask,
   ];
 
-  // Every task query joins its list, so a Task always knows its list's name and colour.
+  // every task query joins the list so the task has its list name + color
   static const String _selectTasks = "SELECT t.*, l.name AS list_name, l.color AS list_color "
       "FROM tasks t JOIN lists l ON l.list_id = t.list_id ";
 
-  // Lists with their task counts ("8 active", "4 completed").
+  // lists with their task counts ("8 active", "4 completed")
   static const String _selectLists = "SELECT l.*, "
       "(SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.list_id AND t.is_completed = 0) AS active_count, "
       "(SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.list_id AND t.is_completed = 1) AS completed_count "
       "FROM lists l ";
 
-  // An open task is overdue when "due_date due_time" (or the end of the due day) is before now.
+  // a task is overdue if it's open and "due_date due_time" (or the end of
+  // the due day if there's no time) is before now
   static const String _overdueCondition = "t.is_completed = 0 AND t.due_date IS NOT NULL "
       "AND (t.due_date || ' ' || IFNULL(t.due_time, '23:59')) < ?";
 
-  // ===================== Setup =====================
+  // ---- setup ----
 
   DatabaseHelper._();
 
-  /// The one shared DatabaseHelper for the whole app.
+  /// single shared instance for the whole app
   static final DatabaseHelper instance = DatabaseHelper._();
 
   Future<Database>? _opening;
 
-  /// The open database. The first call opens (and if needed creates) tamam.db.
+  /// the open db. first call opens it (and creates tamam.db if it's not there)
   Future<Database> get database => _opening ??= _open();
 
   Future<Database> _open() async {
@@ -151,7 +152,7 @@ class DatabaseHelper {
       path,
       version: dbVersion,
       onConfigure: (db) async {
-        // SQLite ignores FOREIGN KEY rules unless they are switched on for each connection.
+        // sqlite doesn't enforce foreign keys unless you turn them on per connection
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: (db, version) async {
@@ -160,8 +161,8 @@ class DatabaseHelper {
         }
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        // Version 1 is the first release. A later version should ALTER the tables instead,
-        // because dropping them deletes every user's tasks.
+        // version 1 = first release. if we change the schema later we should ALTER
+        // the tables, NOT drop them, or everyone loses their tasks
         await db.execute('DROP TABLE IF EXISTS subtasks');
         await db.execute('DROP TABLE IF EXISTS tasks');
         await db.execute('DROP TABLE IF EXISTS lists');
@@ -173,7 +174,7 @@ class DatabaseHelper {
     );
   }
 
-  /// Closes the database (the next call to [database] opens it again).
+  /// closes the db (calling [database] again reopens it)
   Future<void> close() async {
     final opening = _opening;
     _opening = null;
@@ -182,12 +183,11 @@ class DatabaseHelper {
     }
   }
 
-  // =====================================================================
-  // USERS: Sign up, Sign in, Account, Change password, Delete account
-  // =====================================================================
+  // ==================== USERS ====================
+  // sign up, sign in, account, change password, delete account
 
-  /// Sign up screen. Creates the account and its four starter lists in one transaction.
-  /// Returns the new user's id, or -1 if the email is already registered.
+  /// sign up. makes the account + its 4 starter lists in one transaction.
+  /// returns the new user id, or -1 if the email is already taken
   Future<int> registerUser(String fullName, String? displayName, String email, String password) async {
     final cleanEmail = _normalizeEmail(email);
     if (await emailExists(cleanEmail)) {
@@ -214,7 +214,8 @@ class DatabaseHelper {
     }
   }
 
-  /// Sign in screen. Returns the user, or null if the email is unknown or the password is wrong.
+  /// sign in. returns the user, or null if the email doesn't exist or the
+  /// password is wrong
   Future<User?> loginUser(String email, String password) async {
     final db = await database;
     final rows = await db.rawQuery('SELECT * FROM users WHERE email = ?', [_normalizeEmail(email)]);
@@ -227,7 +228,7 @@ class DatabaseHelper {
     return ok ? User.fromMap(row) : null;
   }
 
-  /// How many accounts exist on this phone (0 on the very first launch).
+  /// how many accounts are on this phone (0 on first launch)
   Future<int> countUsers() {
     return _count('SELECT COUNT(*) FROM users', []);
   }
@@ -238,12 +239,13 @@ class DatabaseHelper {
     return rows.isEmpty ? null : User.fromMap(rows.first);
   }
 
-  /// Sign up / Edit profile: is this email already used by an account?
+  /// sign up / edit profile: is this email already being used?
   Future<bool> emailExists(String email) async {
     return await _count('SELECT COUNT(*) FROM users WHERE email = ?', [_normalizeEmail(email)]) > 0;
   }
 
-  /// Account > Edit profile. Returns false if the new email belongs to another account.
+  /// account > edit profile. returns false if the new email belongs to
+  /// someone else
   Future<bool> updateProfile(int userId, String fullName, String? displayName, String email) async {
     final cleanEmail = _normalizeEmail(email);
     final clash = await _count('SELECT COUNT(*) FROM users WHERE email = ? AND user_id <> ?', [cleanEmail, userId]);
@@ -260,7 +262,7 @@ class DatabaseHelper {
     return rows > 0;
   }
 
-  /// Settings > Edit name: changes only the display name ("Ruby").
+  /// settings > edit name. only changes the display name ("Ruby")
   Future<bool> updateDisplayName(int userId, String? displayName) async {
     final db = await database;
     final rows = await db.update(tableUsers, {colDisplayName: _emptyToNull(displayName)},
@@ -268,7 +270,7 @@ class DatabaseHelper {
     return rows > 0;
   }
 
-  /// Account > Change password. Returns false if the current password is wrong.
+  /// account > change password. returns false if the current password is wrong
   Future<bool> changePassword(int userId, String currentPassword, String newPassword) async {
     final db = await database;
     final rows = await db.rawQuery('SELECT password_hash, password_salt FROM users WHERE user_id = ?', [userId]);
@@ -290,17 +292,16 @@ class DatabaseHelper {
     return updated > 0;
   }
 
-  /// Account > Delete account. Its lists, tasks and subtasks go with it (ON DELETE CASCADE).
+  /// account > delete account. lists/tasks/subtasks get deleted too (cascade)
   Future<bool> deleteAccount(int userId) async {
     final db = await database;
     return await db.delete(tableUsers, where: '$colUserId = ?', whereArgs: [userId]) > 0;
   }
 
-  // =====================================================================
-  // LISTS: Lists screen, New list, List options, List details
-  // =====================================================================
+  // ==================== LISTS ====================
+  // lists screen, new list, list options, list details
 
-  /// Lists screen: the user's lists with their counts, Inbox last.
+  /// lists screen: all the user's lists with counts, inbox at the end
   Future<List<TaskList>> getLists(int userId) async {
     final db = await database;
     final rows = await db.rawQuery("${_selectLists}WHERE l.user_id = ? ORDER BY l.is_inbox, l.list_id", [userId]);
@@ -313,15 +314,15 @@ class DatabaseHelper {
     return rows.isEmpty ? null : TaskList.fromMap(rows.first);
   }
 
-  /// The id of the user's Inbox, where tasks go when their list is deleted (-1 if none).
+  /// id of the user's inbox (deleted lists dump their tasks here). -1 if none
   Future<int> getInboxId(int userId) async {
     final db = await database;
     final rows = await db.rawQuery('SELECT list_id FROM lists WHERE user_id = ? AND is_inbox = 1', [userId]);
     return rows.isEmpty ? -1 : rows.first[colListId] as int;
   }
 
-  /// New list sheet. Returns the new list's id, or -1 if the name is empty,
-  /// longer than 30 characters, or already used by another of this user's lists.
+  /// new list sheet. returns the new list id, or -1 if the name is empty,
+  /// over 30 chars, or the user already has a list with that name
   Future<int> createList(int userId, String name, String color) async {
     final cleanName = name.trim();
     if (cleanName.isEmpty || cleanName.length > TaskList.maxNameLength || await _listNameTaken(userId, cleanName, -1)) {
@@ -341,7 +342,7 @@ class DatabaseHelper {
     }
   }
 
-  /// List options > Rename list. The Inbox cannot be renamed.
+  /// list options > rename. can't rename the inbox
   Future<bool> renameList(int listId, String newName) async {
     final list = await getList(listId);
     final cleanName = newName.trim();
@@ -356,14 +357,14 @@ class DatabaseHelper {
     return await db.update(tableLists, {colListName: cleanName}, where: '$colListId = ?', whereArgs: [listId]) > 0;
   }
 
-  /// List options > Change color.
+  /// list options > change color
   Future<bool> changeListColor(int listId, String color) async {
     final db = await database;
     return await db.update(tableLists, {colListColor: color}, where: '$colListId = ?', whereArgs: [listId]) > 0;
   }
 
-  /// List options > Delete list. Its tasks move to the Inbox first, so no task is lost.
-  /// Returns false for the Inbox (it cannot be deleted) or an unknown list.
+  /// list options > delete. moves its tasks to the inbox first so nothing
+  /// gets lost. returns false for the inbox (can't delete it) or a bad id
   Future<bool> deleteList(int listId) async {
     final list = await getList(listId);
     if (list == null || list.isInbox) {
@@ -379,13 +380,11 @@ class DatabaseHelper {
     return true;
   }
 
-  // =====================================================================
-  // TASKS: Today, List details, Add / edit task, Task details, Search,
-  //        Completed tasks
-  // =====================================================================
+  // ==================== TASKS ====================
+  // today, list details, add/edit task, task details, search, completed
 
-  /// Add task form (Save task). Saves the task and its subtasks together.
-  /// Returns the new task's id, or -1 if the title is empty or the save failed.
+  /// add task (save button). saves the task and its subtasks together.
+  /// returns the new task id, or -1 if the title is empty or saving failed
   Future<int> addTask(Task task, List<Subtask> subtasks) async {
     if (task.title.trim().isEmpty) {
       return -1;
@@ -413,8 +412,8 @@ class DatabaseHelper {
     }
   }
 
-  /// Edit task form (Save changes). Updates the task's fields; if subtasks is not null,
-  /// the task's checklist is replaced by this one (ticks are kept from the objects).
+  /// edit task (save changes). updates the fields, and if subtasks isn't null
+  /// it replaces the whole checklist (keeps the checked state from the objects)
   Future<bool> updateTask(Task task, List<Subtask>? subtasks) async {
     if (task.title.trim().isEmpty) {
       return false;
@@ -438,13 +437,13 @@ class DatabaseHelper {
     }
   }
 
-  /// Task details screen.
+  /// task details screen
   Future<Task?> getTask(int taskId) async {
     final found = await _queryTasks("${_selectTasks}WHERE t.task_id = ?", [taskId]);
     return found.isEmpty ? null : found.first;
   }
 
-  /// Today screen and the week strip: tasks due on one date, open ones first.
+  /// today screen + week strip: tasks due on a date, open ones first
   Future<List<Task>> getTasksDueOn(int userId, String date) {
     return _queryTasks(
         "${_selectTasks}WHERE l.user_id = ? AND t.due_date = ? "
@@ -452,19 +451,20 @@ class DatabaseHelper {
         [userId, date]);
   }
 
-  /// Overdue banner > Review: open tasks whose due moment has passed. Pass DbDates.nowMinutes().
+  /// overdue banner > review: open tasks that are past due.
+  /// pass DbDates.nowMinutes()
   Future<List<Task>> getOverdueTasks(int userId, String nowMinutes) {
     return _queryTasks("${_selectTasks}WHERE l.user_id = ? AND $_overdueCondition ORDER BY ${_orderBy(sortDueDate)}",
         [userId, nowMinutes]);
   }
 
-  /// List details screen: the All / Active / Completed tabs and the Sort menu.
+  /// list details: the all / active / completed tabs and the sort menu
   Future<List<Task>> getTasksInList(int listId, {int status = statusAll, int sort = sortDueDate}) {
     return _queryTasks("${_selectTasks}WHERE t.list_id = ?${_statusCondition(status)} ORDER BY ${_orderBy(sort)}",
         [listId]);
   }
 
-  /// All tasks / Search and filters screen. Every filter is optional:
+  /// all tasks / search + filters screen. all the filters are optional:
   ///   searchTasks(userId, text: 'mobile', status: statusActive, priority: Task.priorityHigh)
   Future<List<Task>> searchTasks(
     int userId, {
@@ -496,18 +496,19 @@ class DatabaseHelper {
     return _queryTasks(sql.toString(), args);
   }
 
-  /// Mark complete. With completeSubtasks: true this is the "Complete all" button,
-  /// which ticks every open subtask too.
+  /// mark as done. completeSubtasks: true is the "complete all" button,
+  /// it checks off all the open subtasks too
   Future<bool> setTaskCompleted(int taskId, {bool completeSubtasks = false}) {
     return _markCompleted(taskId, DbDates.now(), completeSubtasks);
   }
 
-  /// Undo after reopening on the Completed tasks screen: puts back the original completion time.
+  /// undo after reopening on the completed screen, puts the original
+  /// completed time back
   Future<bool> restoreCompletion(int taskId, String completedAt) {
     return _markCompleted(taskId, completedAt, false);
   }
 
-  /// Completed tasks screen: tap the check to reopen a task.
+  /// completed tasks screen: tapping the check reopens the task
   Future<bool> reopenTask(int taskId) async {
     final db = await database;
     final rows = await db.update(
@@ -519,22 +520,21 @@ class DatabaseHelper {
     return rows > 0;
   }
 
-  /// Delete task dialog. Its subtasks are removed with it (ON DELETE CASCADE).
+  /// delete task dialog. subtasks get deleted with it (cascade)
   Future<bool> deleteTask(int taskId) async {
     final db = await database;
     return await db.delete(tableTasks, where: '$colTaskId = ?', whereArgs: [taskId]) > 0;
   }
 
-  /// Settings > Delete completed tasks. Returns how many tasks were deleted.
+  /// settings > delete completed tasks. returns how many got deleted
   Future<int> deleteCompletedTasks(int userId) async {
     final db = await database;
     return db.delete(tableTasks,
         where: 'is_completed = 1 AND list_id IN (SELECT list_id FROM lists WHERE user_id = ?)', whereArgs: [userId]);
   }
 
-  // =====================================================================
-  // SUBTASKS: Task details checklist
-  // =====================================================================
+  // ==================== SUBTASKS ====================
+  // task details checklist
 
   Future<List<Subtask>> getSubtasks(int taskId) async {
     final db = await database;
@@ -542,7 +542,7 @@ class DatabaseHelper {
     return rows.map(Subtask.fromMap).toList();
   }
 
-  /// Tick or untick one subtask.
+  /// check / uncheck one subtask
   Future<bool> setSubtaskDone(int subtaskId, bool done) async {
     final db = await database;
     final rows = await db.update(tableSubtasks, {colIsDone: done ? 1 : 0},
@@ -550,16 +550,16 @@ class DatabaseHelper {
     return rows > 0;
   }
 
-  /// "2 of 3 subtasks are not checked yet": decides whether to show the Complete all dialog.
+  /// how many subtasks are still unchecked, used to decide if we show the
+  /// "complete all" dialog
   Future<int> countOpenSubtasks(int taskId) {
     return _count('SELECT COUNT(*) FROM subtasks WHERE task_id = ? AND is_done = 0', [taskId]);
   }
 
-  // =====================================================================
-  // TOTALS: Today header, Lists "All tasks", Completed tasks
-  // =====================================================================
+  // ==================== TOTALS ====================
+  // today header, "all tasks" on lists, completed tasks
 
-  /// Today header "3 of 8 tasks done": progress.done and progress.total for tasks due on date.
+  /// today header "3 of 8 tasks done": done + total for tasks due on that date
   Future<({int done, int total})> getDayProgress(int userId, String date) async {
     final db = await database;
     final rows = await db.rawQuery(
@@ -569,7 +569,7 @@ class DatabaseHelper {
     return (done: rows.first['done'] as int, total: rows.first['total'] as int);
   }
 
-  /// "17 active": open tasks across all lists (overdue ones included).
+  /// "17 active": open tasks across every list (overdue ones count too)
   Future<int> countActiveTasks(int userId) {
     return _count(
         'SELECT COUNT(*) FROM tasks t JOIN lists l ON l.list_id = t.list_id '
@@ -577,14 +577,15 @@ class DatabaseHelper {
         [userId]);
   }
 
-  /// Overdue banner "2 overdue tasks". Pass DbDates.nowMinutes().
+  /// overdue banner "2 overdue tasks". pass DbDates.nowMinutes()
   Future<int> countOverdueTasks(int userId, String nowMinutes) {
     return _count(
         "SELECT COUNT(*) FROM tasks t JOIN lists l ON l.list_id = t.list_id WHERE l.user_id = ? AND $_overdueCondition",
         [userId, nowMinutes]);
   }
 
-  /// Completed tasks screen "12 completed this week": tasks completed between two dates (inclusive).
+  /// completed screen "12 completed this week": tasks completed between two
+  /// dates (both included)
   Future<int> countCompletedBetween(int userId, String fromDate, String toDate) {
     return _count(
         'SELECT COUNT(*) FROM tasks t JOIN lists l ON l.list_id = t.list_id '
@@ -592,12 +593,11 @@ class DatabaseHelper {
         [userId, fromDate, toDate]);
   }
 
-  // =====================================================================
-  // SETTINGS: Reset app data
-  // =====================================================================
+  // ==================== SETTINGS ====================
+  // reset app data
 
-  /// Settings > Reset app data. Deletes all of this user's lists, tasks and subtasks
-  /// and gives back the four starter lists. The account itself stays.
+  /// settings > reset app data. deletes all the user's lists/tasks/subtasks
+  /// and puts the 4 starter lists back. the account itself stays
   Future<void> resetUserData(int userId) async {
     final db = await database;
     await db.transaction((txn) async {
@@ -606,12 +606,10 @@ class DatabaseHelper {
     });
   }
 
-  // =====================================================================
-  // Private helpers
-  // =====================================================================
+  // ==================== helpers ====================
 
-  // Inside a transaction, sqflite must use the transaction object (txn), never the database,
-  // so the helpers that run there take a DatabaseExecutor.
+  // inside a transaction sqflite needs you to use txn and not the db,
+  // so the helpers that run in one take a DatabaseExecutor
   Future<void> _insertStarterLists(DatabaseExecutor ex, int userId) async {
     await _insertListRow(ex, userId, 'Inbox', TaskList.colorSlate, TaskList.iconInbox, true);
     await _insertListRow(ex, userId, 'University', TaskList.colorBlue, TaskList.iconUniversity, false);
@@ -635,7 +633,7 @@ class DatabaseHelper {
     var position = 0;
     for (final subtask in subtasks) {
       if (subtask.title.trim().isEmpty) {
-        continue; // ignore empty "Add subtask" rows
+        continue; // skip empty subtask rows
       }
       await ex.insert(tableSubtasks, {
         colTaskId: taskId,
@@ -655,7 +653,8 @@ class DatabaseHelper {
   Future<bool> _markCompleted(int taskId, String completedAt, bool completeSubtasks) async {
     final db = await database;
     return db.transaction((txn) async {
-      // Only an open task can be completed, so a double tap never overwrites the original time.
+      // only open tasks can be completed, so double tapping doesn't overwrite
+      // the original completed time
       final rows = await txn.update(
         tableTasks,
         {colIsCompleted: 1, colCompletedAt: completedAt, colUpdatedAt: DbDates.now()},
@@ -702,7 +701,7 @@ class DatabaseHelper {
     return '';
   }
 
-  // Built only from the fixed sort constants, never from user text.
+  // only built from our sort constants, never from user input (no sql injection)
   static String _orderBy(int sort) {
     switch (sort) {
       case sortPriority:
@@ -714,12 +713,12 @@ class DatabaseHelper {
       case sortCompletedDate:
         return 't.completed_at DESC, t.task_id DESC';
       default:
-        // tasks with no date go last; within a day, timed tasks first, then by priority
+        // no due date goes last. same day = timed tasks first, then by priority
         return 't.due_date IS NULL, t.due_date, t.due_time IS NULL, t.due_time, t.priority DESC, t.task_id';
     }
   }
 
-  // So a search for "50%" finds the text "50%" instead of treating % as a wildcard.
+  // escape % and _ so searching "50%" finds "50%" and isn't a wildcard
   static String _escapeLike(String text) {
     return text.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
   }

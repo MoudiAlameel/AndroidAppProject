@@ -6,9 +6,9 @@ import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// Screen 2: Welcome (first launch).
+/// screen 2: welcome (first launch)
 ///
-/// Short intro, an optional display name and the "Let's plan" button.
+/// short intro, optional display name and the "Let's plan" button
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -43,7 +43,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // The start-up screens always use the light design.
+    // the startup screens always use the light theme
     return Theme(
       data: TamamTheme.light,
       child: Scaffold(
@@ -137,7 +137,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 
-/// Three tilted task cards on a mint blob, drawn with widgets (no image file).
+/// 3 tilted task cards on a mint blob, all made with widgets (no image)
 class _WelcomeIllustration extends StatelessWidget {
   const _WelcomeIllustration();
 
