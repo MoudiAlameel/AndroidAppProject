@@ -1,18 +1,18 @@
-/// one account (row in the users table).
-/// we never keep the password in here, only DatabaseHelper sees the hash
+import 'package:flutter/widgets.dart';
+
+/// One account (a row in the `users` table).
+/// The password is never stored here; only DatabaseHelper sees its hash.
 class User {
   final int id;
-  String fullName; // "Ruby Ahmed" (from sign up)
-  String? displayName; // "Ruby" (optional, from welcome / settings)
-  String email;
-  final String createdAt; // yyyy-MM-dd HH:mm:ss
+  final String fullName; // "Ruby Ahmed" (from sign up)
+  final String? displayName; // "Ruby" (optional, from the welcome screen)
+  final String email;
 
-  User({
+  const User({
     required this.id,
     required this.fullName,
     this.displayName,
     required this.email,
-    required this.createdAt,
   });
 
   factory User.fromMap(Map<String, Object?> map) => User(
@@ -20,23 +20,20 @@ class User {
         fullName: map['full_name'] as String,
         displayName: map['display_name'] as String?,
         email: map['email'] as String,
-        createdAt: map['created_at'] as String,
       );
 
-  /// name for greetings: display name if set, otherwise first word of full name
-  String get shownName {
-    final display = displayName?.trim() ?? '';
-    if (display.isNotEmpty) {
-      return display;
-    }
+  /// Name for greetings: the display name if they set one, otherwise the
+  /// first word of the full name ("Ruby Ahmed" -> "Ruby").
+  String get firstName {
+    final custom = displayName?.trim() ?? '';
+    if (custom.isNotEmpty) return custom;
     final full = fullName.trim();
-    final space = full.indexOf(' ');
-    return space > 0 ? full.substring(0, space) : full;
+    return full.isEmpty ? '' : full.split(RegExp(r'\s+')).first;
   }
 
-  /// first letter for the avatar ("R")
+  /// First letter for the avatar circle ("R").
   String get initial {
-    final name = shownName;
-    return name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
+    final name = firstName.isNotEmpty ? firstName : fullName.trim();
+    return name.isEmpty ? '?' : name.characters.first.toUpperCase();
   }
 }

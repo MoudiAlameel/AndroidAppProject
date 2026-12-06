@@ -31,9 +31,6 @@ class TamamColors {
   /// error / delete / sign out red
   static const Color error = Color(0xFFD9534F);
 
-  /// light red behind the sign out icon
-  static const Color errorLight = Color(0xFFFDE7E6);
-
   /// color for a medium strength password
   static const Color warning = Color(0xFFE0A100);
 
@@ -47,15 +44,7 @@ class TamamColors {
   static const Color darkError = Color(0xFFF08C84);
   static const Color darkMint = Color(0xFF173F3A);
 
-  /// the 6 colors a list can be (new list + change color)
-  static const List<Color> listColors = [
-    Color(0xFF1D7A64), // green
-    Color(0xFF3A68B8), // blue
-    Color(0xFF7A5CC4), // purple
-    Color(0xFFE0803B), // orange
-    Color(0xFFD9534F), // red
-    Color(0xFFC9A227), // yellow
-  ];
+  // the 6 colors a list can be are in TaskList.colors
 }
 
 /// the app themes. use them in MaterialApp like:
@@ -111,25 +100,24 @@ class TamamTheme {
           borderSide: BorderSide(color: color, width: width),
         );
 
-    final colorScheme =
-        ColorScheme.fromSeed(
-          seedColor: TamamColors.primary,
-          brightness: brightness,
-        ).copyWith(
-          primary: primary,
-          onPrimary: Colors.white,
-          primaryContainer: mint,
-          onPrimaryContainer: brightness == Brightness.light
-              ? TamamColors.primary
-              : TamamColors.darkPrimary,
-          surface: surface,
-          onSurface: text,
-          onSurfaceVariant: muted,
-          outline: border,
-          outlineVariant: border,
-          error: error,
-          onError: Colors.white,
-        );
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: TamamColors.primary,
+      brightness: brightness,
+    ).copyWith(
+      primary: primary,
+      onPrimary: Colors.white,
+      primaryContainer: mint,
+      onPrimaryContainer: brightness == Brightness.light
+          ? TamamColors.primary
+          : TamamColors.darkPrimary,
+      surface: surface,
+      onSurface: text,
+      onSurfaceVariant: muted,
+      outline: border,
+      outlineVariant: border,
+      error: error,
+      onError: Colors.white,
+    );
 
     return ThemeData(
       useMaterial3: true,

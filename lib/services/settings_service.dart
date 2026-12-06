@@ -5,42 +5,34 @@ import '../database/database_helper.dart';
 import '../database/session_manager.dart';
 import 'list_service.dart';
 
+/// Theme and "reset app data" from the Settings screen.
 class SettingsService {
   SettingsService._();
 
+  /// Reads the saved theme into [AppState.themeMode].
   static Future<void> loadTheme() async {
     try {
-      final session = await SessionManager.create();
-      AppState.themeMode.value = _themeFromString(session.theme);
-    } catch (_) {}
+      AppState.themeMode.value = await SessionManager.savedTheme();
+    } catch (_) {
+      // keep the default (system) theme
+    }
   }
 
+  /// Switches the theme right away and saves it for next time.
   static Future<void> saveTheme(ThemeMode mode) async {
     AppState.themeMode.value = mode;
     try {
-      final session = await SessionManager.create();
-      await session.setTheme(_themeToString(mode));
-    } catch (_) {}
+      await SessionManager.saveTheme(mode);
+    } catch (_) {
+      // the theme still changes for this run
+    }
   }
 
-  // wipes user tasks/lists and puts the 4 starter lists back
+  /// Deletes the user's lists and tasks and puts the 4 starter lists back.
   static Future<void> resetUserData() async {
-    final userId = AppState.currentUserId.value;
+    final userId = AppState.userId;
     if (userId == null) return;
-
     await DatabaseHelper.instance.resetUserData(userId);
     await ListService.loadLists();
-  }
-
-  static ThemeMode _themeFromString(String value) {
-    if (value == SessionManager.themeLight) return ThemeMode.light;
-    if (value == SessionManager.themeDark) return ThemeMode.dark;
-    return ThemeMode.system;
-  }
-
-  static String _themeToString(ThemeMode mode) {
-    if (mode == ThemeMode.light) return SessionManager.themeLight;
-    if (mode == ThemeMode.dark) return SessionManager.themeDark;
-    return SessionManager.themeSystem;
   }
 }

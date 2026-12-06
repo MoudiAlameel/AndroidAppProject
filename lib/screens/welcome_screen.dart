@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
-import '../services/tamam_backend.dart';
+import '../services/auth_service.dart';
 import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// screen 2: welcome (first launch)
-///
-/// short intro, optional display name and the "Let's plan" button
+/// Welcome (first launch only): a short intro, an optional display name and
+/// the "Let's plan" button.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -32,10 +31,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _saving = true);
-    final name = _nameController.text.trim();
-
-    await AuthService.finishWelcome(name);
-
+    await AuthService.finishWelcome(_nameController.text.trim());
     if (!mounted) return;
     setState(() => _saving = false);
     Navigator.of(context).pushReplacementNamed(Routes.signIn);
@@ -137,7 +133,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 
-/// 3 tilted task cards on a mint blob, all made with widgets (no image)
+/// 3 tilted task cards on a mint blob, drawn with widgets (no image file).
 class _WelcomeIllustration extends StatelessWidget {
   const _WelcomeIllustration();
 
@@ -199,13 +195,13 @@ class _IllustrationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget line(double width) => Container(
-      width: width,
-      height: 8,
-      decoration: BoxDecoration(
-        color: TamamColors.border,
-        borderRadius: BorderRadius.circular(4),
-      ),
-    );
+          width: width,
+          height: 8,
+          decoration: BoxDecoration(
+            color: TamamColors.border,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        );
 
     return Transform.rotate(
       angle: angle,

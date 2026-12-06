@@ -43,10 +43,12 @@ class PasswordUtils {
   }
 
   /// hash() but on a background isolate so the 10k rounds don't freeze the ui
-  static Future<String> hashAsync(String password, String salt) => Isolate.run(() => hash(password, salt));
+  static Future<String> hashAsync(String password, String salt) =>
+      Isolate.run(() => hash(password, salt));
 
   /// verify() on a background isolate
-  static Future<bool> verifyAsync(String password, String salt, String storedHash) =>
+  static Future<bool> verifyAsync(
+          String password, String salt, String storedHash) =>
       Isolate.run(() => verify(password, salt, storedHash));
 
   // PBKDF2-HMAC-SHA256. 32 byte key = exactly one SHA-256 block so we only

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
-import '../services/tamam_backend.dart';
+import '../models/task_list.dart';
+import '../services/task_service.dart';
 import '../theme/tamam_theme.dart';
 import '../widgets/tamam_widgets.dart';
 
+/// Insights tab: four number cards (active, done this week, done today,
+/// overdue) and a progress bar for each list.
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
 
@@ -15,53 +18,36 @@ class InsightsScreen extends StatefulWidget {
 class _InsightsScreenState extends State<InsightsScreen> {
   int _active = 0;
   int _overdue = 0;
-  int _weekDone = 0;
-  int _todayDone = 0;
-  int _todayTotal = 0;
-  List<TaskList> _lists = const [];
+  int _doneThisWeek = 0;
+  int _doneToday = 0;
+  int _dueToday = 0;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    AppState.lists.addListener(_onListsChanged);
-    AppState.currentUserId.addListener(_onListsChanged);
+    AppState.lists.addListener(_load); // tasks changed somewhere
     _load();
   }
 
   @override
   void dispose() {
-    AppState.lists.removeListener(_onListsChanged);
-    AppState.currentUserId.removeListener(_onListsChanged);
+    AppState.lists.removeListener(_load);
     super.dispose();
   }
 
-  void _onListsChanged() {
-    if (mounted) _load();
-  }
-
   Future<void> _load() async {
-    if (AppState.currentUserId.value == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-
     final active = await TaskService.countActiveTasks();
     final overdue = await TaskService.countOverdueTasks();
-    final weekDone = await TaskService.countCompletedThisWeek();
-    final today = await TaskService.getTodayProgress();
-    final lists = AppState.lists.value.isNotEmpty
-        ? AppState.lists.value
-        : await ListService.loadLists();
-
+    final doneThisWeek = await TaskService.countCompletedThisWeek();
+    final today = await TaskService.getDayProgress(DateTime.now());
     if (!mounted) return;
     setState(() {
       _active = active;
       _overdue = overdue;
-      _weekDone = weekDone;
-      _todayDone = today.done;
-      _todayTotal = today.total;
-      _lists = lists;
+      _doneThisWeek = doneThisWeek;
+      _doneToday = today.done;
+      _dueToday = today.total;
       _loading = false;
     });
   }
@@ -79,16 +65,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             children: [
               const Align(
-                alignment: Alignment.centerLeft,
-                child: TamamLogo(size: 38),
-              ),
+                  alignment: Alignment.centerLeft, child: TamamLogo(size: 38)),
               const SizedBox(height: 18),
               Text('Insights', style: textTheme.headlineLarge),
               const SizedBox(height: 6),
-              Text(
-                'Your study and daily task summary.',
-                style: textTheme.bodyMedium?.copyWith(fontSize: 17),
-              ),
+              Text('Your study and daily task summary.',
+                  style: textTheme.bodyMedium?.copyWith(fontSize: 17)),
               const SizedBox(height: 18),
               if (_loading)
                 const Padding(
@@ -99,19 +81,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: _StatCard(
-                        label: 'Active',
-                        value: '$_active',
-                        color: cs.primary,
-                      ),
-                    ),
+                        child: _StatCard(
+                            label: 'Active',
+                            value: '$_active',
+                            color: cs.primary)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _StatCard(
-                        label: 'Done this week',
-                        value: '$_weekDone',
-                        color: TamamColors.blue,
-                      ),
+                          label: 'Done this week',
+                          value: '$_doneThisWeek',
+                          color: TamamColors.blue),
                     ),
                   ],
                 ),
@@ -120,10 +99,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   children: [
                     Expanded(
                       child: _StatCard(
-                        label: 'Done today',
-                        value: '$_todayDone / $_todayTotal',
-                        color: cs.primary,
-                      ),
+                          label: 'Done today',
+                          value: '$_doneToday / $_dueToday',
+                          color: cs.primary),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -138,10 +116,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 const SizedBox(height: 22),
                 Text('By list', style: textTheme.titleLarge),
                 const SizedBox(height: 12),
-                for (final list in _lists) ...[
-                  _ListProgressCard(list: list),
-                  const SizedBox(height: 10),
-                ],
+                for (final list in AppState.lists.value)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _ListProgressCard(list: list),
+                  ),
               ],
             ],
           ),
@@ -152,11 +131,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
 }
 
 class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+  const _StatCard(
+      {required this.label, required this.value, required this.color});
 
   final String label;
   final String value;
@@ -164,22 +140,14 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return Container(
+    return TamamCard(
+      radius: 18,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cs.outlineVariant),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value,
-            style: textTheme.headlineLarge?.copyWith(color: color),
-          ),
+          Text(value, style: textTheme.headlineLarge?.copyWith(color: color)),
           const SizedBox(height: 4),
           Text(label, style: textTheme.bodyMedium),
         ],
@@ -195,18 +163,11 @@ class _ListProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final total = list.activeCount + list.completedCount;
-    final ratio = total == 0 ? 0.0 : list.completedCount / total;
+    final color = list.displayColor;
+    final total = list.totalCount;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cs.outlineVariant),
-      ),
+    return TamamCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -214,20 +175,18 @@ class _ListProgressCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(list.name, style: textTheme.titleMedium),
-              Text(
-                '${list.completedCount} / $total done',
-                style: textTheme.bodyMedium,
-              ),
+              Text('${list.completedCount} / $total done',
+                  style: textTheme.bodyMedium),
             ],
           ),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
-              value: ratio,
+              value: total == 0 ? 0 : list.completedCount / total,
               minHeight: 7,
-              color: list.color,
-              backgroundColor: list.color.withValues(alpha: 0.16),
+              color: color,
+              backgroundColor: color.withValues(alpha: 0.16),
             ),
           ),
         ],

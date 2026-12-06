@@ -1,68 +1,67 @@
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// small stuff we keep in SharedPreferences instead of sqlite:
-/// who's logged in, the light/dark/system theme, and first launch state
+/// Small settings we keep in SharedPreferences (a key-value store) instead
+/// of SQLite: who is signed in, the theme, and whether the welcome screen
+/// has been finished.
 ///
-///   final session = await SessionManager.create();
-///   if (session.isSignedIn) { ... }
+///   final userId = await SessionManager.savedUserId();
 class SessionManager {
+  SessionManager._();
+
   static const String _keyUserId = 'signed_in_user_id';
   static const String _keyTheme = 'theme';
   static const String _keyWelcomeDone = 'welcome_done';
   static const String _keyWelcomeName = 'welcome_name';
 
-  static const String themeLight = 'light';
-  static const String themeDark = 'dark';
-  static const String themeSystem = 'system';
+  static Future<SharedPreferences> get _prefs =>
+      SharedPreferences.getInstance();
 
-  final SharedPreferences _prefs;
+  // -- signed in user --
 
-  SessionManager._(this._prefs);
+  /// The id of the signed in user, or null if nobody is signed in.
+  static Future<int?> savedUserId() async => (await _prefs).getInt(_keyUserId);
 
-  static Future<SessionManager> create() async {
-    return SessionManager._(await SharedPreferences.getInstance());
+  static Future<void> saveUserId(int userId) async {
+    await (await _prefs).setInt(_keyUserId, userId);
   }
 
-  // -- logged in user --
-
-  Future<void> signIn(int userId) async {
-    await _prefs.setInt(_keyUserId, userId);
+  /// Sign out = forget who is signed in. Their tasks stay in the database.
+  static Future<void> clearUserId() async {
+    await (await _prefs).remove(_keyUserId);
   }
 
-  /// id of the logged in user, or null if nobody is
-  int? get userId => _prefs.getInt(_keyUserId);
+  // -- theme --
 
-  bool get isSignedIn => userId != null;
-
-  /// sign out = forget who's logged in. their tasks stay in the db
-  Future<void> signOut() async {
-    await _prefs.remove(_keyUserId);
+  /// Saved as "light", "dark" or "system" (the name of the ThemeMode).
+  static Future<ThemeMode> savedTheme() async {
+    final name = (await _prefs).getString(_keyTheme);
+    return ThemeMode.values.firstWhere((mode) => mode.name == name,
+        orElse: () => ThemeMode.system);
   }
 
-  // -- theme (settings > appearance) --
-
-  Future<void> setTheme(String theme) async {
-    await _prefs.setString(_keyTheme, theme);
+  static Future<void> saveTheme(ThemeMode mode) async {
+    await (await _prefs).setString(_keyTheme, mode.name);
   }
-
-  String get theme => _prefs.getString(_keyTheme) ?? themeSystem;
 
   // -- welcome screen --
 
-  /// true until the welcome screen has been finished once on this phone
-  bool get shouldShowWelcome => !(_prefs.getBool(_keyWelcomeDone) ?? false);
+  /// True once the welcome screen has been finished on this phone.
+  static Future<bool> welcomeDone() async =>
+      (await _prefs).getBool(_keyWelcomeDone) ?? false;
 
-  /// saves the optional "what should we call you?" name and marks welcome as done
-  Future<void> finishWelcome(String? name) async {
-    await _prefs.setBool(_keyWelcomeDone, true);
-    if (name == null || name.trim().isEmpty) {
-      await _prefs.remove(_keyWelcomeName);
+  /// The optional "What should we call you?" name, used as the display name
+  /// when the account is created.
+  static Future<String?> welcomeName() async =>
+      (await _prefs).getString(_keyWelcomeName);
+
+  static Future<void> finishWelcome(String name) async {
+    final prefs = await _prefs;
+    await prefs.setBool(_keyWelcomeDone, true);
+    if (name.trim().isEmpty) {
+      await prefs.remove(_keyWelcomeName);
     } else {
-      await _prefs.setString(_keyWelcomeName, name.trim());
+      await prefs.setString(_keyWelcomeName, name.trim());
     }
   }
-
-  /// the name from the welcome screen (or null). pass it to registerUser as
-  /// the display name
-  String? get welcomeName => _prefs.getString(_keyWelcomeName);
 }

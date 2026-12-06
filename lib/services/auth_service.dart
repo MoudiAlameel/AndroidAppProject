@@ -2,41 +2,41 @@ import '../app_state.dart';
 import '../database/database_helper.dart';
 import '../database/demo_account.dart';
 import '../database/session_manager.dart';
+import '../models/user.dart';
 import '../routes.dart';
 import 'list_service.dart';
 import 'settings_service.dart';
 
-class AuthResult {
-  const AuthResult({required this.success, this.errorMessage});
-
-  final bool success;
-  final String? errorMessage;
-}
-
+/// Sign in, sign up, sign out and account changes.
+///
+/// Methods that can fail return an error message to show the user, or null
+/// when everything worked:
+///
+///   final error = await AuthService.signIn(email, password);
+///   if (error == null) { /* go home */ } else { /* show error */ }
 class AuthService {
   AuthService._();
 
-  // runs on splash to setup db/theme and see where to go next
+  static DatabaseHelper get _db => DatabaseHelper.instance;
+
+  /// Runs on the splash screen: sets up the database and theme, then decides
+  /// where to go (welcome on first launch, home if still signed in, else sign in).
   static Future<String> decideStartRoute() async {
     try {
-      await DatabaseHelper.instance.database;
       await DemoAccount.ensureCreated();
       await SettingsService.loadTheme();
 
-      final session = await SessionManager.create();
-      if (session.shouldShowWelcome) return Routes.welcome;
+      if (!await SessionManager.welcomeDone()) return Routes.welcome;
 
-      final savedUserId = session.userId;
+      final savedUserId = await SessionManager.savedUserId();
       if (savedUserId != null) {
-        final user = await DatabaseHelper.instance.getUser(savedUserId);
+        final user = await _db.getUser(savedUserId);
         if (user != null) {
-          AppState.setSignedInUser(user);
-          await ListService.loadLists();
+          await _startSession(user);
           return Routes.home;
         }
-        await session.signOut(); // old user id doesn't exist anymore
+        await SessionManager.clearUserId(); // that account was deleted
       }
-
       return Routes.signIn;
     } catch (_) {
       return Routes.welcome;
@@ -45,156 +45,87 @@ class AuthService {
 
   static Future<void> finishWelcome(String name) async {
     try {
-      final session = await SessionManager.create();
-      await session.finishWelcome(name);
-    } catch (_) {}
-  }
-
-  static Future<AuthResult> signIn(String email, String password) async {
-    try {
-      final user = await DatabaseHelper.instance.loginUser(email, password);
-      if (user == null) {
-        return const AuthResult(
-          success: false,
-          errorMessage: 'Email or password is incorrect.',
-        );
-      }
-
-      final session = await SessionManager.create();
-      await session.signIn(user.id);
-
-      AppState.setSignedInUser(user);
-      AppState.homeTab.value = 0;
-      await ListService.loadLists();
-
-      return const AuthResult(success: true);
+      await SessionManager.finishWelcome(name);
     } catch (_) {
-      return const AuthResult(
-        success: false,
-        errorMessage: 'Could not sign in. Please try again.',
-      );
+      // not saving the name is fine, the user can still sign in
     }
   }
 
-  static Future<AuthResult> signUp({
+  static Future<String?> signIn(String email, String password) async {
+    try {
+      final user = await _db.loginUser(email, password);
+      if (user == null) return 'Email or password is incorrect.';
+      await _startSession(user);
+      return null;
+    } catch (_) {
+      return 'Could not sign in. Please try again.';
+    }
+  }
+
+  static Future<String?> signUp({
     required String fullName,
     required String email,
     required String password,
   }) async {
     try {
-      final session = await SessionManager.create();
-      final db = DatabaseHelper.instance;
+      final displayName = await SessionManager.welcomeName();
+      final userId =
+          await _db.registerUser(fullName, displayName, email, password);
+      if (userId == -1) return 'An account with this email already exists.';
 
-      final userId = await db.registerUser(
-        fullName,
-        session.welcomeName,
-        email,
-        password,
-      );
-      if (userId == -1) {
-        return const AuthResult(
-          success: false,
-          errorMessage: 'An account with this email already exists.',
-        );
-      }
-
-      final user = await db.getUser(userId);
-      if (user == null) {
-        return const AuthResult(
-          success: false,
-          errorMessage: 'Could not load your new account. Please sign in.',
-        );
-      }
-
-      await session.signIn(userId);
-      AppState.setSignedInUser(user);
-      AppState.homeTab.value = 0;
-      await ListService.loadLists();
-
-      return const AuthResult(success: true);
+      final user = await _db.getUser(userId);
+      if (user == null)
+        return 'Could not load your new account. Please sign in.';
+      await _startSession(user);
+      return null;
     } catch (_) {
-      return const AuthResult(
-        success: false,
-        errorMessage: 'Could not create the account. Please try again.',
-      );
+      return 'Could not create the account. Please try again.';
     }
   }
 
+  /// Returns false if saving failed.
   static Future<bool> updateFullName(String newName) async {
-    final cleanName = newName.trim();
-    final current = AppState.user.value;
-    final userId = AppState.currentUserId.value;
-    final dbUser = AppState.dbUser.value;
-
-    if (userId == null || dbUser == null) {
-      AppState.user.value = current.copyWith(name: cleanName);
-      return true;
-    }
-
-    final ok = await DatabaseHelper.instance.updateProfile(
-      userId,
-      cleanName,
-      dbUser.displayName,
-      dbUser.email,
-    );
-    if (!ok) return false;
-
-    final updated = await DatabaseHelper.instance.getUser(userId);
-    if (updated != null) {
-      AppState.setSignedInUser(updated);
-    } else {
-      AppState.user.value = current.copyWith(name: cleanName);
-    }
-    return true;
+    final user = AppState.currentUser.value;
+    if (user == null) return false;
+    final ok =
+        await _db.updateProfile(user.id, newName, user.displayName, user.email);
+    if (ok) AppState.currentUser.value = await _db.getUser(user.id);
+    return ok;
   }
 
-  static Future<AuthResult> changePassword(
-    String currentPassword,
-    String newPassword,
-  ) async {
-    final userId = AppState.currentUserId.value;
-    if (userId == null) {
-      return const AuthResult(
-        success: false,
-        errorMessage: 'No signed-in user found.',
-      );
-    }
-
+  static Future<String?> changePassword(
+      String currentPassword, String newPassword) async {
+    final userId = AppState.userId;
+    if (userId == null) return 'No signed-in user found.';
     try {
-      final ok = await DatabaseHelper.instance.changePassword(
-        userId,
-        currentPassword,
-        newPassword,
-      );
-      if (!ok) {
-        return const AuthResult(
-          success: false,
-          errorMessage: 'Current password is incorrect.',
-        );
-      }
-      return const AuthResult(success: true);
+      final ok = await _db.changePassword(userId, currentPassword, newPassword);
+      return ok ? null : 'Current password is incorrect.';
     } catch (_) {
-      return const AuthResult(
-        success: false,
-        errorMessage: 'Could not change the password. Try again.',
-      );
+      return 'Could not change the password. Try again.';
     }
   }
 
   static Future<void> signOut() async {
     try {
-      final session = await SessionManager.create();
-      await session.signOut();
-    } catch (_) {}
-    AppState.clearUser();
+      await SessionManager.clearUserId();
+    } catch (_) {
+      // still clear the in-memory user below
+    }
+    AppState.clear();
   }
 
-  static Future<bool> deleteAccount() async {
-    final userId = AppState.currentUserId.value;
-    if (userId != null) {
-      await DatabaseHelper.instance.deleteAccount(userId);
-    }
+  static Future<void> deleteAccount() async {
+    final userId = AppState.userId;
+    if (userId != null) await _db.deleteAccount(userId);
     await signOut();
-    return true;
+  }
+
+  /// Remembers the user (so the app stays signed in after a restart) and
+  /// loads their lists.
+  static Future<void> _startSession(User user) async {
+    await SessionManager.saveUserId(user.id);
+    AppState.currentUser.value = user;
+    AppState.homeTab.value = 0;
+    await ListService.loadLists();
   }
 }

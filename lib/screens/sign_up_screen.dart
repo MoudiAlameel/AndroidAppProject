@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
-import '../services/tamam_backend.dart';
+import '../services/auth_service.dart';
 import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// screen 4: sign up (create account)
-///
-/// full name, email, password with the strength meter, confirm password
-/// and the terms checkbox
+/// Sign up (create account): full name, email, password with a strength
+/// meter, confirm password, and the terms checkbox.
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
@@ -53,44 +51,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
     if (!formValid || !_agreed) return;
 
     setState(() => _loading = true);
-    final name = _nameController.text.trim();
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
+    final error = await AuthService.signUp(
+      fullName: _nameController.text.trim(),
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _loading = false);
 
-    try {
-      final result = await AuthService.signUp(
-        fullName: name,
-        email: email,
-        password: password,
-      );
-      if (!mounted) return;
-
-      if (result.success) {
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil(Routes.home, (route) => false);
-      } else {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                result.errorMessage ??
-                    'Could not create the account. Please try again.',
-              ),
-            ),
-          );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Could not create the account. Please try again.'),
-          ),
-        );
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    if (error == null) {
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(Routes.home, (route) => false);
+    } else {
+      showSnack(context, error);
     }
   }
 
@@ -191,7 +164,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textInputAction: TextInputAction.done,
                       onChanged: (_) => setState(() {}),
                       onFieldSubmitted: (_) => _createAccount(),
-                      trailingWhenHidden: _passwordsMatch
+                      extraIcon: _passwordsMatch
                           ? const Icon(
                               Icons.check_rounded,
                               color: TamamColors.primary,

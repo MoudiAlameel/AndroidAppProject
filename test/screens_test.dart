@@ -8,17 +8,21 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqlite3/open.dart';
 import 'package:tamam/app_state.dart';
 import 'package:tamam/database/database_helper.dart';
+import 'package:tamam/database/demo_account.dart';
 import 'package:tamam/main.dart';
 import 'package:tamam/models/subtask.dart';
 import 'package:tamam/models/task.dart';
+import 'package:tamam/models/user.dart';
 import 'package:tamam/routes.dart';
 import 'package:tamam/screens/account_screen.dart';
-import 'package:tamam/screens/empty_list_screen.dart';
+import 'package:tamam/screens/list_details_screen.dart';
 import 'package:tamam/screens/lists_screen.dart';
 import 'package:tamam/screens/settings_screen.dart';
 import 'package:tamam/screens/sign_in_screen.dart';
 import 'package:tamam/screens/sign_up_screen.dart';
 import 'package:tamam/screens/welcome_screen.dart';
+import 'package:tamam/services/auth_service.dart';
+import 'package:tamam/services/list_service.dart';
 import 'package:tamam/theme/tamam_theme.dart';
 import 'package:tamam/utils/validators.dart';
 
@@ -114,6 +118,12 @@ Future<int> seedStudent() async {
   return id;
 }
 
+/// creates Ruby's account and signs in as her
+Future<void> signInAsStudent() async {
+  await seedStudent();
+  expect(await AuthService.signIn('ruby@student.edu', 'secret123'), isNull);
+}
+
 void initializeTestSqlite() {
   sqfliteFfiInit();
   if (Platform.isLinux) {
@@ -136,12 +146,8 @@ void main() {
     databaseDirectory = await Directory.systemTemp.createTemp('tamam-test-');
     await databaseFactory.setDatabasesPath(databaseDirectory.path);
     SharedPreferences.setMockInitialValues({});
-    AppState.clearUser();
+    AppState.clear();
     AppState.themeMode.value = ThemeMode.system;
-    AppState.user.value = const AppUser(
-      name: 'Ruby Ahmed',
-      email: 'ruby@student.edu',
-    );
   });
 
   tearDown(() async {
@@ -294,6 +300,7 @@ void main() {
   });
 
   testWidgets('Account: edit profile and sign out dialog', (tester) async {
+    await signInAsStudent();
     usePhoneSize(tester);
     await tester.pumpWidget(wrap(const AccountScreen()));
     expect(find.text('Ruby Ahmed'), findsOneWidget);
@@ -306,7 +313,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'Ruby Ali');
     await tapText(tester, 'Save');
     expect(find.text('Ruby Ali'), findsOneWidget);
-    expect(AppState.user.value.name, 'Ruby Ali');
+    expect(AppState.currentUser.value?.fullName, 'Ruby Ali');
 
     await tapText(tester, 'Change password');
     await tapText(tester, 'Save');
@@ -324,6 +331,12 @@ void main() {
   });
 
   testWidgets('Settings switches theme and opens Account', (tester) async {
+    AppState.currentUser.value = const User(
+      id: 1,
+      fullName: 'Ruby Ahmed',
+      displayName: 'Ruby',
+      email: 'ruby@student.edu',
+    );
     usePhoneSize(tester);
     await tester.pumpWidget(wrap(const SettingsScreen()));
     expect(find.text('Ruby'), findsOneWidget);
@@ -348,6 +361,13 @@ void main() {
   });
 
   testWidgets('Lists: create, duplicate name, options', (tester) async {
+    // the demo account has 17 active tasks: University 8, Personal 4,
+    // Shopping 3, Inbox 2
+    await DemoAccount.ensureCreated();
+    expect(
+      await AuthService.signIn(DemoAccount.email, DemoAccount.password),
+      isNull,
+    );
     usePhoneSize(tester);
     await tester.pumpWidget(wrap(const ListsScreen()));
     expect(find.text('Your lists'), findsOneWidget);
@@ -375,7 +395,7 @@ void main() {
     expect(find.text('Delete list'), findsNothing);
     await tapText(tester, 'Close');
 
-    // delete shopping: its 2 active tasks move to inbox (3 -> 5)
+    // delete shopping: its 3 active tasks move to inbox (2 -> 5)
     await longPressText(tester, 'Shopping');
     await tapText(tester, 'Delete list');
     expect(find.text('Delete "Shopping"?'), findsOneWidget);
@@ -398,18 +418,15 @@ void main() {
   });
 
   testWidgets('Empty list state and tabs', (tester) async {
-    usePhoneSize(tester);
-    await tester.pumpWidget(
-      wrap(
-        const EmptyListScreen(
-          list: TaskList(
-            id: 'g',
-            name: 'Graduation project',
-            color: Color(0xFF1D7A64),
-          ),
-        ),
-      ),
+    await signInAsStudent();
+    await ListService.createList('Graduation project', const Color(0xFF1D7A64));
+    final list = AppState.lists.value.firstWhere(
+      (l) => l.name == 'Graduation project',
     );
+
+    usePhoneSize(tester);
+    await tester.pumpWidget(wrap(ListDetailsScreen(list: list)));
+    await settle(tester);
     expect(find.text('Graduation project'), findsOneWidget);
     expect(find.text('0 active · 0 completed'), findsOneWidget);
     expect(find.text('Nothing here yet'), findsOneWidget);

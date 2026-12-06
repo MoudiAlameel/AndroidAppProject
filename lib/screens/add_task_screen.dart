@@ -4,13 +4,20 @@ import '../app_state.dart';
 import '../database/db_dates.dart';
 import '../models/subtask.dart';
 import '../models/task.dart';
-import '../services/tamam_backend.dart';
+import '../models/task_list.dart';
+import '../services/task_service.dart';
 import '../widgets/tamam_widgets.dart';
 
+/// The form for adding a new task, or editing one when [existingTask] is set.
+///
+/// Pops with `true` after saving.
 class AddTaskScreen extends StatefulWidget {
   const AddTaskScreen({super.key, this.initialList, this.existingTask});
 
+  /// List to pre-select for a new task (Inbox if null).
   final TaskList? initialList;
+
+  /// The task to edit, or null to add a new one.
   final Task? existingTask;
 
   @override
@@ -27,16 +34,16 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   final _notesController = TextEditingController();
   final _subtaskController = TextEditingController();
 
-  List<TaskList> _lists = const [];
-  int? _selectedListId;
+  final List<TaskList> _lists = AppState.lists.value;
+  int? _listId;
   DateTime? _dueDate;
   TimeOfDay? _dueTime;
   int _priority = Task.priorityNormal;
   final List<Subtask> _subtasks = [];
   bool _saving = false;
 
-  // due date/time the task had when we opened it for editing. old tasks can
-  // keep a past date, but a new or changed date has to be in the future
+  // The due date/time the task had before editing. An old task may keep a
+  // date in the past, but a new or changed date must be in the future.
   DateTime? _originalDueDate;
   TimeOfDay? _originalDueTime;
 
@@ -45,56 +52,33 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   @override
   void initState() {
     super.initState();
-    _setup();
+    final task = widget.existingTask;
+    if (task == null) {
+      // new task: use the list we came from, otherwise the Inbox
+      _listId = widget.initialList?.id ??
+          _lists.where((l) => l.isInbox).firstOrNull?.id ??
+          _lists.firstOrNull?.id;
+    } else {
+      // editing: fill the form with the task's current values
+      _titleController.text = task.title;
+      _notesController.text = task.notes ?? '';
+      _listId = task.listId;
+      _priority = task.priority;
+      if (task.hasDueDate) _dueDate = DateTime.parse(task.dueDate!);
+      if (task.dueTime != null) {
+        final parts = task.dueTime!.split(':');
+        _dueTime =
+            TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+      }
+      _originalDueDate = _dueDate;
+      _originalDueTime = _dueTime;
+      _loadSubtasks(task.id);
+    }
   }
 
-  Future<void> _setup() async {
-    var lists = AppState.lists.value;
-    if (lists.isEmpty && AppState.currentUserId.value != null) {
-      lists = await ListService.loadLists();
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _lists = lists;
-      if (widget.existingTask != null) {
-        final t = widget.existingTask!;
-        _titleController.text = t.title;
-        _notesController.text = t.notes ?? '';
-        _selectedListId = t.listId;
-        _priority = t.priority;
-        if (t.dueDate != null && t.dueDate!.isNotEmpty) {
-          _dueDate = DateTime.tryParse(t.dueDate!);
-        }
-        if (t.dueTime != null && t.dueTime!.contains(':')) {
-          final parts = t.dueTime!.split(':');
-          final h = int.tryParse(parts[0]);
-          final m = int.tryParse(parts[1]);
-          if (h != null && m != null) {
-            _dueTime = TimeOfDay(hour: h, minute: m);
-          }
-        }
-        _originalDueDate = _dueDate;
-        _originalDueTime = _dueTime;
-      } else {
-        _selectedListId = widget.initialList?.dbId;
-        if (_selectedListId == null && lists.isNotEmpty) {
-          final inbox = lists.where((l) => l.isDefault).toList();
-          _selectedListId = inbox.isNotEmpty ? inbox.first.dbId : lists.first.dbId;
-        }
-      }
-    });
-
-    if (widget.existingTask != null) {
-      final loadedSubtasks = await TaskService.getSubtasks(widget.existingTask!.id);
-      if (mounted) {
-        setState(() {
-          _subtasks
-            ..clear()
-            ..addAll(loadedSubtasks);
-        });
-      }
-    }
+  Future<void> _loadSubtasks(int taskId) async {
+    final subtasks = await TaskService.getSubtasks(taskId);
+    if (mounted) setState(() => _subtasks.addAll(subtasks));
   }
 
   @override
@@ -108,130 +92,100 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    // new tasks can't be due in the past. when editing, the task's own date
-    // stays pickable (even if it's past) so you can keep it
+    // new dates can't be in the past, but when editing, the task's own
+    // (maybe past) date stays pickable so you can keep it
     var firstDate = today;
     if (_originalDueDate != null && _originalDueDate!.isBefore(today)) {
       firstDate = _originalDueDate!;
     }
     var initialDate = _dueDate ?? today;
     if (initialDate.isBefore(firstDate)) initialDate = today;
+
     final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: firstDate,
       lastDate: DateTime(now.year + 5),
     );
-    if (picked != null && mounted) {
-      setState(() => _dueDate = picked);
-    }
+    if (picked != null && mounted) setState(() => _dueDate = picked);
   }
 
   Future<void> _pickTime() async {
     if (_dueDate == null) {
-      await _pickDate();
+      await _pickDate(); // a time needs a date first
       if (_dueDate == null || !mounted) return;
     }
     final picked = await showTimePicker(
       context: context,
       initialTime: _dueTime ?? const TimeOfDay(hour: 18, minute: 0),
     );
-    if (picked != null && mounted) {
-      setState(() => _dueTime = picked);
-    }
+    if (picked != null && mounted) setState(() => _dueTime = picked);
   }
 
-  void _addSubtaskRow() {
+  void _addSubtask() {
     final text = _subtaskController.text.trim();
     if (text.isEmpty) return;
     setState(() {
-      _subtasks.add(Subtask(title: text, position: _subtasks.length));
+      _subtasks.add(Subtask(title: text));
       _subtaskController.clear();
     });
   }
 
-  bool get _dueChanged =>
-      _dueDate != _originalDueDate || _dueTime != _originalDueTime;
-
-  /// true if the picked due date (and time if there is one) already passed
+  /// True if the picked due date (and time, if any) has already passed.
   bool get _dueIsInPast {
-    if (_dueDate == null) return false;
+    final date = _dueDate;
+    if (date == null) return false;
     final now = DateTime.now();
-    final d = _dueDate!;
     if (_dueTime == null) {
-      return DateTime(d.year, d.month, d.day)
-          .isBefore(DateTime(now.year, now.month, now.day));
+      return date.isBefore(DateTime(now.year, now.month, now.day));
     }
-    final due =
-        DateTime(d.year, d.month, d.day, _dueTime!.hour, _dueTime!.minute);
-    return due.isBefore(now);
-  }
-
-  void _showSnack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    return DateTime(
+            date.year, date.month, date.day, _dueTime!.hour, _dueTime!.minute)
+        .isBefore(now);
   }
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
-    // if they typed a subtask but didn't hit +, add it instead of losing it
-    _addSubtaskRow();
+    _addSubtask(); // if they typed a subtask but didn't press +, keep it
     if (!_formKey.currentState!.validate()) return;
-    if (_dueChanged && _dueIsInPast) {
-      _showSnack('The due date and time can\'t be in the past.');
+
+    final dueChanged =
+        _dueDate != _originalDueDate || _dueTime != _originalDueTime;
+    if (dueChanged && _dueIsInPast) {
+      showSnack(context, 'The due date and time can\'t be in the past.');
       return;
     }
-    if (_selectedListId == null) {
-      _showSnack('Please choose a list first.');
+    if (_listId == null) {
+      showSnack(context, 'Please choose a list first.');
       return;
     }
+
+    // copy the form into a Task (the existing one when editing)
+    final task = widget.existingTask ?? Task(listId: _listId!, title: '');
+    task
+      ..listId = _listId!
+      ..title = _titleController.text.trim()
+      ..notes = _notesController.text.trim().isEmpty
+          ? null
+          : _notesController.text.trim()
+      ..dueDate = _dueDate == null ? null : DbDates.formatDate(_dueDate!)
+      ..dueTime = _dueDate == null || _dueTime == null
+          ? null
+          : DbDates.formatTime(
+              DateTime(0, 1, 1, _dueTime!.hour, _dueTime!.minute))
+      ..priority = _priority;
 
     setState(() => _saving = true);
-
-    final dueDateText =
-        _dueDate == null ? null : DbDates.formatDate(_dueDate!);
-    final dueTimeText = _dueTime == null
-        ? null
-        : '${_dueTime!.hour.toString().padLeft(2, '0')}:'
-            '${_dueTime!.minute.toString().padLeft(2, '0')}';
-
-    var ok = false;
-    if (_isEdit) {
-      final t = widget.existingTask!;
-      t.listId = _selectedListId!;
-      t.title = _titleController.text.trim();
-      t.notes = _notesController.text.trim().isEmpty
-          ? null
-          : _notesController.text.trim();
-      t.dueDate = dueDateText;
-      t.dueTime = dueDateText == null ? null : dueTimeText;
-      t.priority = _priority;
-      ok = await TaskService.updateTask(t, subtasks: _subtasks);
-    } else {
-      final newId = await TaskService.addTask(
-        listId: _selectedListId!,
-        title: _titleController.text.trim(),
-        notes: _notesController.text.trim().isEmpty
-            ? null
-            : _notesController.text.trim(),
-        dueDate: dueDateText,
-        dueTime: dueDateText == null ? null : dueTimeText,
-        priority: _priority,
-        subtasks: _subtasks,
-      );
-      ok = newId != -1;
-    }
-
+    final ok = _isEdit
+        ? await TaskService.updateTask(task, _subtasks)
+        : await TaskService.addTask(task, _subtasks) != -1;
     if (!mounted) return;
     setState(() => _saving = false);
 
     if (ok) {
       Navigator.of(context).pop(true);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save task. Try again.')),
-      );
+      showSnack(context, 'Could not save task. Try again.');
     }
   }
 
@@ -241,9 +195,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEdit ? 'Edit task' : 'Add task'),
-      ),
+      appBar: AppBar(title: Text(_isEdit ? 'Edit task' : 'Add task')),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -254,18 +206,15 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               controller: _titleController,
               textCapitalization: TextCapitalization.sentences,
               maxLength: maxTitleLength,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
+              validator: (value) {
+                if (value == null || value.trim().isEmpty)
                   return 'Please enter a task title';
-                }
-                if (v.trim().length > maxTitleLength) {
+                if (value.trim().length > maxTitleLength)
                   return 'Please use $maxTitleLength characters or fewer';
-                }
                 return null;
               },
-              decoration: const InputDecoration(
-                hintText: 'e.g. Finish mobile lab 7',
-              ),
+              decoration:
+                  const InputDecoration(hintText: 'e.g. Finish mobile lab 7'),
             ),
             const SizedBox(height: 18),
             const FieldLabel('Notes'),
@@ -275,24 +224,19 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               maxLines: 4,
               maxLength: maxNotesLength,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                hintText: 'Optional details...',
-              ),
+              decoration:
+                  const InputDecoration(hintText: 'Optional details...'),
             ),
             const SizedBox(height: 18),
             const FieldLabel('List'),
             if (_lists.isNotEmpty)
               DropdownButtonFormField<int>(
-                initialValue: _selectedListId,
+                initialValue: _listId,
                 items: [
                   for (final list in _lists)
-                    if (list.dbId != null)
-                      DropdownMenuItem<int>(
-                        value: list.dbId!,
-                        child: Text(list.name),
-                      ),
+                    DropdownMenuItem(value: list.id, child: Text(list.name)),
                 ],
-                onChanged: (value) => setState(() => _selectedListId = value),
+                onChanged: (value) => setState(() => _listId = value),
               ),
             const SizedBox(height: 18),
             const FieldLabel('Due date & time'),
@@ -302,11 +246,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _pickDate,
                     icon: const Icon(Icons.calendar_today_outlined),
-                    label: Text(
-                      _dueDate == null
-                          ? 'Pick date'
-                          : DbDates.formatDate(_dueDate!),
-                    ),
+                    label: Text(_dueDate == null
+                        ? 'Pick date'
+                        : DbDates.formatDate(_dueDate!)),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -314,11 +256,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _pickTime,
                     icon: const Icon(Icons.access_time_rounded),
-                    label: Text(
-                      _dueTime == null
-                          ? 'Pick time'
-                          : _dueTime!.format(context),
-                    ),
+                    label: Text(_dueTime == null
+                        ? 'Pick time'
+                        : _dueTime!.format(context)),
                   ),
                 ),
                 if (_dueDate != null)
@@ -338,11 +278,13 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: Task.priorityLow, label: Text('Low')),
-                ButtonSegment(value: Task.priorityNormal, label: Text('Normal')),
+                ButtonSegment(
+                    value: Task.priorityNormal, label: Text('Normal')),
                 ButtonSegment(value: Task.priorityHigh, label: Text('High')),
               ],
               selected: {_priority},
-              onSelectionChanged: (s) => setState(() => _priority = s.first),
+              onSelectionChanged: (selection) =>
+                  setState(() => _priority = selection.first),
             ),
             const SizedBox(height: 20),
             const FieldLabel('Subtasks'),
@@ -353,42 +295,37 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                     controller: _subtaskController,
                     textCapitalization: TextCapitalization.sentences,
                     maxLength: maxSubtaskLength,
-                    onSubmitted: (_) => _addSubtaskRow(),
+                    onSubmitted: (_) => _addSubtask(),
                     decoration: const InputDecoration(
-                      hintText: 'Add a step...',
-                      counterText: '',
-                    ),
+                        hintText: 'Add a step...', counterText: ''),
                   ),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: _addSubtaskRow,
-                  icon: const Icon(Icons.add_rounded),
-                ),
+                    onPressed: _addSubtask,
+                    icon: const Icon(Icons.add_rounded)),
               ],
             ),
             const SizedBox(height: 8),
-            for (var i = 0; i < _subtasks.length; i++)
+            for (final subtask in _subtasks)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Checkbox(
-                  value: _subtasks[i].isDone,
-                  onChanged: (v) {
-                    setState(() => _subtasks[i].isDone = v ?? false);
-                  },
+                  value: subtask.isDone,
+                  onChanged: (done) =>
+                      setState(() => subtask.isDone = done ?? false),
                 ),
-                title: Text(_subtasks[i].title, style: textTheme.bodyLarge),
+                title: Text(subtask.title, style: textTheme.bodyLarge),
                 trailing: IconButton(
                   icon: Icon(Icons.delete_outline_rounded, color: cs.error),
-                  onPressed: () => setState(() => _subtasks.removeAt(i)),
+                  onPressed: () => setState(() => _subtasks.remove(subtask)),
                 ),
               ),
             const SizedBox(height: 24),
             PrimaryButton(
-              label: _isEdit ? 'Save changes' : 'Save task',
-              loading: _saving,
-              onPressed: _save,
-            ),
+                label: _isEdit ? 'Save changes' : 'Save task',
+                loading: _saving,
+                onPressed: _save),
           ],
         ),
       ),

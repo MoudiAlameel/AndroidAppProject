@@ -1,82 +1,68 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../models/user.dart';
 import '../routes.dart';
-import '../services/tamam_backend.dart';
+import '../services/auth_service.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_nav.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// screen 23: account
-///
-/// manage your account + data on this phone
-class AccountScreen extends StatefulWidget {
+/// Account: your name and email, edit profile, change password, sign out
+/// and delete account.
+class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
-  @override
-  State<AccountScreen> createState() => _AccountScreenState();
-}
-
-class _AccountScreenState extends State<AccountScreen> {
-
-  void _showMessage(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  Future<void> _editProfile() async {
-    final user = AppState.user.value;
+  Future<void> _editProfile(BuildContext context) async {
+    final user = AppState.currentUser.value!;
     final newName = await showTextInputDialog(
       context,
       title: 'Edit profile',
       label: 'Full name',
       confirmLabel: 'Save',
-      initialValue: user.name,
+      initialValue: user.fullName,
       validator: Validators.fullName,
       maxLength: 50,
       textCapitalization: TextCapitalization.words,
     );
-    if (newName == null || newName == user.name) return;
+    if (newName == null || newName == user.fullName) return;
 
     final ok = await AuthService.updateFullName(newName);
-    if (!mounted) return;
-    _showMessage(ok ? 'Profile updated' : 'Could not update profile.');
+    if (!context.mounted) return;
+    showSnack(context, ok ? 'Profile updated' : 'Could not update profile.');
   }
 
-  Future<void> _changePassword() async {
+  Future<void> _changePassword(BuildContext context) async {
     final changed = await showDialog<bool>(
       context: context,
       builder: (_) => const _ChangePasswordDialog(),
     );
-    if (changed == true && mounted) _showMessage('Password changed');
+    if (changed == true && context.mounted)
+      showSnack(context, 'Password changed');
   }
 
-  Future<void> _signOut() async {
+  Future<void> _signOut(BuildContext context) async {
     final confirmed = await showSignOutDialog(context);
-    if (!confirmed || !mounted) return;
-
+    if (!confirmed) return;
     await AuthService.signOut();
-    if (!mounted) return;
+    if (!context.mounted) return;
     Navigator.of(context)
         .pushNamedAndRemoveUntil(Routes.signIn, (route) => false);
   }
 
-  Future<void> _deleteAccount() async {
+  Future<void> _deleteAccount(BuildContext context) async {
     final confirmed = await showTamamConfirmDialog(
       context,
       icon: Icons.delete_outline_rounded,
       title: 'Delete account?',
-      message:
-          'This deletes your account and the tasks saved in it. '
+      message: 'This deletes your account and the tasks saved in it. '
           'This cannot be undone.',
       confirmLabel: 'Delete',
     );
-    if (!confirmed || !mounted) return;
-
+    if (!confirmed) return;
     await AuthService.deleteAccount();
-    if (!mounted) return;
+    if (!context.mounted) return;
     Navigator.of(context)
         .pushNamedAndRemoveUntil(Routes.signIn, (route) => false);
   }
@@ -95,8 +81,8 @@ class _AccountScreenState extends State<AccountScreen> {
       bottomNavigationBar: const TamamBottomNav(
         selectedIndex: TamamBottomNav.settings,
       ),
-      body: ValueListenableBuilder<AppUser>(
-        valueListenable: AppState.user,
+      body: ValueListenableBuilder<User?>(
+        valueListenable: AppState.currentUser,
         builder: (context, user, _) => ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
@@ -105,15 +91,15 @@ class _AccountScreenState extends State<AccountScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 28),
                 child: Column(
                   children: [
-                    Avatar(initial: user.initial, size: 96),
+                    Avatar(initial: user?.initial ?? '?', size: 96),
                     const SizedBox(height: 16),
                     Text(
-                      user.name,
+                      user?.fullName ?? '',
                       textAlign: TextAlign.center,
                       style: textTheme.titleLarge,
                     ),
                     const SizedBox(height: 4),
-                    Text(user.email, style: textTheme.bodyMedium),
+                    Text(user?.email ?? '', style: textTheme.bodyMedium),
                     const SizedBox(height: 14),
                     const _LocalStorageChip(),
                   ],
@@ -127,13 +113,13 @@ class _AccountScreenState extends State<AccountScreen> {
                   _ActionRow(
                     icon: Icons.edit_outlined,
                     label: 'Edit profile',
-                    onTap: _editProfile,
+                    onTap: () => _editProfile(context),
                   ),
                   Divider(height: 1, color: cs.outlineVariant),
                   _ActionRow(
                     icon: Icons.lock_outline_rounded,
                     label: 'Change password',
-                    onTap: _changePassword,
+                    onTap: () => _changePassword(context),
                   ),
                 ],
               ),
@@ -148,7 +134,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onPressed: _signOut,
+              onPressed: () => _signOut(context),
               child: const Text('Sign out'),
             ),
             const SizedBox(height: 8),
@@ -161,7 +147,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                onPressed: _deleteAccount,
+                onPressed: () => _deleteAccount(context),
                 child: const Text('Delete account'),
               ),
             ),
@@ -179,16 +165,7 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: cs.outlineVariant),
-      ),
-      child: child,
-    );
+    return TamamCard(radius: 18, padding: EdgeInsets.zero, child: child);
   }
 }
 
@@ -244,7 +221,7 @@ class _ActionRow extends StatelessWidget {
   }
 }
 
-/// change password dialog: current, new, and confirm
+/// Change password dialog: current, new, and confirm.
 class _ChangePasswordDialog extends StatefulWidget {
   const _ChangePasswordDialog();
 
@@ -274,25 +251,15 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       _loading = true;
       _error = null;
     });
-    try {
-      final result = await AuthService.changePassword(
-        _current.text,
-        _new.text,
-      );
-      if (!mounted) return;
-      if (result.success) {
-        Navigator.of(context).pop(true);
-      } else {
-        setState(() {
-          _error = result.errorMessage ?? 'Current password is incorrect.';
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'Could not change the password. Try again.');
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    final error = await AuthService.changePassword(_current.text, _new.text);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
     }
   }
 

@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 
 import '../app_state.dart';
 import '../database/db_dates.dart';
-import '../services/tamam_backend.dart';
+import '../services/task_service.dart';
 import '../widgets/tamam_widgets.dart';
 
+/// Builds a plain-text report of every list and task that the user can
+/// copy to the clipboard.
 class ExportReportScreen extends StatefulWidget {
   const ExportReportScreen({super.key});
 
@@ -24,15 +26,13 @@ class _ExportReportScreenState extends State<ExportReportScreen> {
   }
 
   Future<void> _buildReport() async {
-    final user = AppState.user.value;
-    final lists = AppState.lists.value.isNotEmpty
-        ? AppState.lists.value
-        : await ListService.loadLists();
+    final user = AppState.currentUser.value;
+    final lists = AppState.lists.value;
     final tasks = await TaskService.searchTasks();
 
     final buf = StringBuffer();
     buf.writeln('TAMAM Task Report (${DbDates.today()})');
-    buf.writeln('Student: ${user.name} (${user.email})');
+    buf.writeln('Student: ${user?.fullName} (${user?.email})');
     buf.writeln('----------------------------------------');
 
     for (final list in lists) {
@@ -40,7 +40,7 @@ class _ExportReportScreenState extends State<ExportReportScreen> {
       buf.writeln(
         '${list.name} (${list.activeCount} active, ${list.completedCount} done)',
       );
-      final listTasks = tasks.where((t) => t.listId == list.dbId).toList();
+      final listTasks = tasks.where((t) => t.listId == list.id).toList();
       if (listTasks.isEmpty) {
         buf.writeln('  (no tasks)');
       } else {
@@ -61,10 +61,7 @@ class _ExportReportScreenState extends State<ExportReportScreen> {
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _report));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Report copied to clipboard')),
-    );
+    if (mounted) showSnack(context, 'Report copied to clipboard');
   }
 
   @override

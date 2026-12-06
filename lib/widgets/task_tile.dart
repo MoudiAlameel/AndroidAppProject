@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../database/db_dates.dart';
 import '../models/task.dart';
-import '../services/tamam_backend.dart';
+import '../models/task_list.dart';
+import '../services/task_service.dart';
 import '../theme/tamam_theme.dart';
 import 'tamam_dialogs.dart';
+import 'tamam_widgets.dart';
 
-// toggles task done/open, and asks about open subtasks if any exist
-Future<bool> toggleTaskWithPrompt(BuildContext context, Task task) async {
+/// Marks a task done (or reopens it if it's already done).
+///
+/// If the task still has unchecked subtasks, it first asks whether to check
+/// them off too.
+Future<void> toggleTaskWithPrompt(BuildContext context, Task task) async {
   if (task.isCompleted) {
-    return TaskService.reopenTask(task.id);
+    await TaskService.reopenTask(task.id);
+    return;
   }
 
   final openSubtasks = await TaskService.countOpenSubtasks(task.id);
@@ -26,13 +32,11 @@ Future<bool> toggleTaskWithPrompt(BuildContext context, Task task) async {
       destructive: false,
     );
   }
-
-  return TaskService.completeTask(
-    task.id,
-    completeSubtasks: completeSubtasks,
-  );
+  await TaskService.completeTask(task.id, completeSubtasks: completeSubtasks);
 }
 
+/// One task in a list: a round check button, the title, and small chips for
+/// the list, due date and priority. Overdue tasks get a red border.
 class TaskTile extends StatelessWidget {
   const TaskTile({
     super.key,
@@ -51,120 +55,94 @@ class TaskTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final listColor = task.listColor != null
-        ? ListService.hexToColor(task.listColor!)
-        : cs.primary;
+    final done = task.isCompleted;
     final overdue = task.isOverdue(DbDates.nowMinutes());
 
-    return Material(
-      color: cs.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: overdue ? cs.error : cs.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              InkWell(
-                onTap: onToggle,
-                customBorder: const CircleBorder(),
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: task.isCompleted ? cs.primary : Colors.transparent,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: task.isCompleted
-                            ? cs.primary
-                            : (overdue ? cs.error : cs.outline),
-                        width: 2,
-                      ),
-                    ),
-                    child: task.isCompleted
-                        ? const Icon(
-                            Icons.check_rounded,
-                            size: 17,
-                            color: Colors.white,
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      style: textTheme.titleMedium?.copyWith(
-                        decoration: task.isCompleted
-                            ? TextDecoration.lineThrough
-                            : null,
-                        color: task.isCompleted
-                            ? cs.onSurfaceVariant
-                            : cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (showListName && task.listName != null)
-                          _MiniChip(
-                            label: task.listName!,
-                            color: listColor,
-                          ),
-                        if (task.hasDueDate)
-                          Text(
-                            _formatDue(task),
-                            style: textTheme.bodySmall?.copyWith(
-                              color: overdue ? cs.error : cs.onSurfaceVariant,
-                              fontWeight: overdue
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        if (task.priority != Task.priorityNormal)
-                          _MiniChip(
-                            label: task.priorityLabel,
-                            color: task.priority == Task.priorityHigh
-                                ? TamamColors.error
-                                : cs.onSurfaceVariant,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    final checkCircle = InkWell(
+      onTap: onToggle,
+      customBorder: const CircleBorder(),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Container(
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: done ? cs.primary : Colors.transparent,
+            shape: BoxShape.circle,
+            border: Border.all(
+                color: done ? cs.primary : (overdue ? cs.error : cs.outline),
+                width: 2),
           ),
+          child: done
+              ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+              : null,
         ),
       ),
     );
-  }
 
-  String _formatDue(Task t) {
-    final date = t.dueDate ?? '';
-    if (t.dueTime != null && t.dueTime!.isNotEmpty) {
-      return '$date · ${t.dueTime}';
-    }
-    return date;
+    return TamamCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      borderColor: overdue ? cs.error : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          checkCircle,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  task.title,
+                  style: textTheme.titleMedium?.copyWith(
+                    decoration: done ? TextDecoration.lineThrough : null,
+                    color: done ? cs.onSurfaceVariant : cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (showListName && task.listName != null)
+                      MiniChip(
+                        label: task.listName!,
+                        color: task.listColor == null
+                            ? cs.primary
+                            : colorFromHex(task.listColor!),
+                      ),
+                    if (task.hasDueDate)
+                      Text(
+                        task.dueLabel,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: overdue ? cs.error : cs.onSurfaceVariant,
+                          fontWeight:
+                              overdue ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    if (task.priority != Task.priorityNormal)
+                      MiniChip(
+                        label: task.priorityLabel,
+                        color: task.priority == Task.priorityHigh
+                            ? TamamColors.error
+                            : cs.onSurfaceVariant,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
-class _MiniChip extends StatelessWidget {
-  const _MiniChip({required this.label, required this.color});
+/// A small colored label, like "University" or "High".
+class MiniChip extends StatelessWidget {
+  const MiniChip({super.key, required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -177,14 +155,9 @@ class _MiniChip extends StatelessWidget {
         color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
+      child: Text(label,
+          style: TextStyle(
+              fontSize: 12, fontWeight: FontWeight.w700, color: color)),
     );
   }
 }

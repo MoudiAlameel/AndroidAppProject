@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../services/tamam_backend.dart';
+import '../services/auth_service.dart';
 import '../theme/tamam_theme.dart';
 
-/// screen 1: splash
-///
-/// shows the logo and a loading bar while the app starts, then goes to
-/// welcome (first launch), sign in (logged out) or home/today (logged in)
+/// Splash: shows the logo and a loading bar while the app starts, then goes
+/// to Welcome (first launch), Sign in (signed out) or Home (signed in).
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -28,19 +26,13 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _start() async {
-    // run the loading bar and the startup checks at the same time and wait for
-    // both, so the splash always shows for at least 1.8s
-    final results = await Future.wait<Object?>([
-      _progress.forward().orCancel.catchError((_) {}),
-      _decideNextRoute(),
-    ]);
+    // run the loading bar and the startup checks at the same time, so the
+    // splash always shows for at least 1.8 seconds
+    final nextRoute = AuthService.decideStartRoute();
+    await _progress.forward().orCancel.catchError((_) {});
+    final route = await nextRoute;
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(results[1]! as String);
-  }
-
-  /// figures out which screen to open after the splash
-  Future<String> _decideNextRoute() {
-    return AuthService.decideStartRoute();
+    Navigator.of(context).pushReplacementNamed(route);
   }
 
   @override

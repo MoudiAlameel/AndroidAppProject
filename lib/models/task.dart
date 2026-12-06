@@ -1,6 +1,15 @@
-/// one task (row in the tasks table).
-/// dates are text: dueDate "yyyy-MM-dd", dueTime "HH:mm",
-/// completedAt / createdAt / updatedAt "yyyy-MM-dd HH:mm:ss"
+/// Which tasks to show: everything, only open ones, or only finished ones.
+enum TaskStatus { all, active, completed }
+
+/// How to order a list of tasks.
+enum TaskSort { dueDate, priority, newest, title, completedDate }
+
+/// One task (a row in the `tasks` table).
+///
+/// Dates are stored as text so SQLite can sort and compare them:
+///   dueDate     "yyyy-MM-dd"           e.g. 2026-11-26
+///   dueTime     "HH:mm"                e.g. 18:00
+///   completedAt "yyyy-MM-dd HH:mm:ss"  e.g. 2026-11-26 16:40:00
 class Task {
   static const int priorityLow = 0;
   static const int priorityNormal = 1;
@@ -18,8 +27,8 @@ class Task {
   String? createdAt;
   String? updatedAt;
 
-  // extra read only fields from joining the lists table
-  // (for "University · 2:00 PM" and the chip color)
+  // Read-only: filled in by joining the lists table, so a task tile can show
+  // "University" in the right color without a second query.
   String? listName;
   String? listColor;
 
@@ -47,7 +56,7 @@ class Task {
         dueDate: map['due_date'] as String?,
         dueTime: map['due_time'] as String?,
         priority: map['priority'] as int,
-        isCompleted: (map['is_completed'] as int) == 1,
+        isCompleted: map['is_completed'] == 1,
         completedAt: map['completed_at'] as String?,
         createdAt: map['created_at'] as String?,
         updatedAt: map['updated_at'] as String?,
@@ -57,25 +66,28 @@ class Task {
 
   bool get hasDueDate => dueDate != null && dueDate!.isNotEmpty;
 
-  /// "Low", "Normal" or "High" for the priority chip
+  /// "2026-11-26 · 18:00", or just the date when there is no time.
+  String get dueLabel {
+    if (!hasDueDate) return '';
+    if (dueTime == null || dueTime!.isEmpty) return dueDate!;
+    return '$dueDate · $dueTime';
+  }
+
+  /// "Low", "Normal" or "High".
   String get priorityLabel {
-    if (priority == priorityLow) {
-      return 'Low';
-    }
-    if (priority == priorityHigh) {
-      return 'High';
-    }
+    if (priority == priorityLow) return 'Low';
+    if (priority == priorityHigh) return 'High';
     return 'Normal';
   }
 
-  /// true if the task is still open and it's past due.
-  /// if it has a date but no time it's only overdue once that whole day is over.
+  /// True if the task is still open and past due. A task with a date but no
+  /// time only becomes overdue after that whole day is over.
   ///
-  /// [nowMinutes] is the current time as "yyyy-MM-dd HH:mm" (DbDates.nowMinutes())
+  /// [nowMinutes] is the current time as "yyyy-MM-dd HH:mm"
+  /// (from `DbDates.nowMinutes()`). Text comparison works because the format
+  /// sorts in time order.
   bool isOverdue(String nowMinutes) {
-    if (isCompleted || !hasDueDate) {
-      return false;
-    }
+    if (isCompleted || !hasDueDate) return false;
     final due = '$dueDate ${dueTime ?? '23:59'}';
     return due.compareTo(nowMinutes) < 0;
   }

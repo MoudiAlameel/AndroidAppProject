@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
-import '../theme/tamam_theme.dart';
+import '../models/task_list.dart';
+import '../services/list_service.dart';
+import 'tamam_dialogs.dart';
 import 'tamam_widgets.dart';
 
-/// name + color picked in the new list sheet
+// ---------------------------------------------------------------------------
+// New list / rename list sheet
+// ---------------------------------------------------------------------------
+
+/// The name + color picked in the new list sheet.
 class ListDraft {
   const ListDraft({required this.name, required this.color});
 
@@ -12,29 +18,23 @@ class ListDraft {
   final Color color;
 }
 
-/// screen 8: new list (bottom sheet)
+/// Bottom sheet for creating a list. Pass [existing] to rename a list
+/// instead (the sheet opens filled in, with "Save" instead of "Create list").
 ///
-/// also used for renaming: pass [existing] and it opens filled in with
-/// "Save" instead of "Create list".
-///
-/// [takenNames] = the other lists' names, so we can block duplicates.
-/// returns the new name + color, or null if they cancel
-Future<ListDraft?> showNewListSheet(
-  BuildContext context, {
-  required Iterable<String> takenNames,
-  TaskList? existing,
-}) {
+/// Returns the chosen name + color, or null if the user cancels.
+Future<ListDraft?> showNewListSheet(BuildContext context,
+    {TaskList? existing}) {
+  // names already used by the user's other lists, to block duplicates
+  final takenNames = AppState.lists.value
+      .where((list) => list.id != existing?.id)
+      .map((list) => list.name.trim().toLowerCase())
+      .toSet();
+
   return showModalBottomSheet<ListDraft>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _NewListSheet(
-      takenNames: takenNames
-          .map((n) => n.trim().toLowerCase())
-          .where((n) => n != existing?.name.trim().toLowerCase())
-          .toSet(),
-      existing: existing,
-    ),
+    builder: (_) => _NewListSheet(takenNames: takenNames, existing: existing),
   );
 }
 
@@ -49,27 +49,25 @@ class _NewListSheet extends StatefulWidget {
 }
 
 class _NewListSheetState extends State<_NewListSheet> {
-  static const int maxNameLength = 30;
-
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name = TextEditingController(
-    text: widget.existing?.name ?? '',
-  );
-  late Color _color = widget.existing?.color ?? TamamColors.listColors.first;
+  late final _nameController =
+      TextEditingController(text: widget.existing?.name ?? '');
+  late Color _color =
+      widget.existing?.displayColor ?? colorFromHex(TaskList.colors.first);
 
-  bool get _isEdit => widget.existing != null;
+  bool get _isRename => widget.existing != null;
 
   @override
   void dispose() {
-    _name.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
   String? _validateName(String? value) {
     final name = value?.trim() ?? '';
     if (name.isEmpty) return 'Please enter a list name';
-    if (name.length > maxNameLength) {
-      return 'Please use $maxNameLength characters or fewer';
+    if (name.length > TaskList.maxNameLength) {
+      return 'Please use ${TaskList.maxNameLength} characters or fewer';
     }
     if (widget.takenNames.contains(name.toLowerCase())) {
       return 'You already have a list with this name';
@@ -80,16 +78,14 @@ class _NewListSheetState extends State<_NewListSheet> {
   void _save() {
     if (!_formKey.currentState!.validate()) return;
     Navigator.of(context)
-        .pop(ListDraft(name: _name.text.trim(), color: _color));
+        .pop(ListDraft(name: _nameController.text.trim(), color: _color));
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final previewName = _name.text.trim().isEmpty
-        ? 'List name'
-        : _name.text.trim();
+    final typedName = _nameController.text.trim();
 
     return Padding(
       // push the sheet up when the keyboard opens
@@ -103,37 +99,31 @@ class _NewListSheetState extends State<_NewListSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                _isEdit ? 'Rename list' : 'New list',
-                style: textTheme.headlineSmall?.copyWith(fontSize: 28),
-              ),
+              Text(_isRename ? 'Rename list' : 'New list',
+                  style: textTheme.headlineSmall?.copyWith(fontSize: 28)),
               const SizedBox(height: 6),
-              Text(
-                'Give the list a name and a color.',
-                style: textTheme.bodyMedium?.copyWith(fontSize: 16),
-              ),
+              Text('Give the list a name and a color.',
+                  style: textTheme.bodyMedium?.copyWith(fontSize: 16)),
               const SizedBox(height: 20),
               const FieldLabel('List name'),
               TextFormField(
-                controller: _name,
-                autofocus: !_isEdit,
+                controller: _nameController,
+                autofocus: !_isRename,
                 validator: _validateName,
-                maxLength: maxNameLength,
+                maxLength: TaskList.maxNameLength,
                 textCapitalization: TextCapitalization.sentences,
                 textInputAction: TextInputAction.done,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() {}), // update the preview
                 onFieldSubmitted: (_) => _save(),
                 style: textTheme.bodyLarge?.copyWith(fontSize: 17),
-                decoration: const InputDecoration(
-                  hintText: 'e.g. Graduation project',
-                ),
+                decoration:
+                    const InputDecoration(hintText: 'e.g. Graduation project'),
               ),
               const SizedBox(height: 8),
               const FieldLabel('Color'),
               ColorPickerRow(
-                selected: _color,
-                onSelected: (c) => setState(() => _color = c),
-              ),
+                  selected: _color,
+                  onSelected: (c) => setState(() => _color = c)),
               const SizedBox(height: 20),
               const FieldLabel('Preview'),
               Container(
@@ -149,9 +139,8 @@ class _NewListSheetState extends State<_NewListSheet> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: _color,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                          color: _color,
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -159,15 +148,13 @@ class _NewListSheetState extends State<_NewListSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            previewName,
+                            typedName.isEmpty ? 'List name' : typedName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.titleMedium,
                           ),
-                          Text(
-                            '${widget.existing?.activeCount ?? 0} active',
-                            style: textTheme.bodyMedium,
-                          ),
+                          Text('${widget.existing?.activeCount ?? 0} active',
+                              style: textTheme.bodyMedium),
                         ],
                       ),
                     ),
@@ -183,9 +170,7 @@ class _NewListSheetState extends State<_NewListSheet> {
                         foregroundColor: cs.primary,
                         side: BorderSide(color: cs.primary),
                         textStyle: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
+                            fontSize: 18, fontWeight: FontWeight.w700),
                       ),
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('Cancel'),
@@ -195,7 +180,7 @@ class _NewListSheetState extends State<_NewListSheet> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: _save,
-                      child: Text(_isEdit ? 'Save' : 'Create list'),
+                      child: Text(_isRename ? 'Save' : 'Create list'),
                     ),
                   ),
                 ],
@@ -208,7 +193,7 @@ class _NewListSheetState extends State<_NewListSheet> {
   }
 }
 
-/// row of the 6 list colors, the selected one gets a ring
+/// A row of the 6 list colors. The selected one gets a ring around it.
 class ColorPickerRow extends StatelessWidget {
   const ColorPickerRow({
     super.key,
@@ -223,23 +208,27 @@ class ColorPickerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const count = 6;
     const gap = 8.0;
+    final colors = TaskList.colors.map(colorFromHex).toList();
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        // make the dots smaller on narrow screens so all 6 fit in one row.
-        // each dot has a 4px ring around it (8px total)
-        final fit = (constraints.maxWidth - gap * (count - 1)) / count - 8;
+        // shrink the dots on narrow screens so all 6 fit on one row
+        // (each dot also has a 4px ring around it, 8px in total)
+        final fit =
+            (constraints.maxWidth - gap * (colors.length - 1)) / colors.length -
+                8;
         final dotSize = fit < size ? fit : size;
+
         return Row(
           children: [
-            for (final (i, color) in TamamColors.listColors.indexed) ...[
+            for (var i = 0; i < colors.length; i++) ...[
               if (i > 0) const SizedBox(width: gap),
               _ColorDot(
-                color: color,
+                color: colors[i],
                 size: dotSize,
-                selected: color.toARGB32() == selected.toARGB32(),
-                onTap: () => onSelected(color),
+                selected: colors[i].toARGB32() == selected.toARGB32(),
+                onTap: () => onSelected(colors[i]),
               ),
             ],
           ],
@@ -250,12 +239,11 @@ class ColorPickerRow extends StatelessWidget {
 }
 
 class _ColorDot extends StatelessWidget {
-  const _ColorDot({
-    required this.color,
-    required this.size,
-    required this.selected,
-    required this.onTap,
-  });
+  const _ColorDot(
+      {required this.color,
+      required this.size,
+      required this.selected,
+      required this.onTap});
 
   final Color color;
   final double size;
@@ -277,48 +265,78 @@ class _ColorDot extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: selected ? color : Colors.transparent,
-              width: 2.5,
-            ),
+                color: selected ? color : Colors.transparent, width: 2.5),
           ),
           child: DecoratedBox(
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         ),
       ),
     );
   }
 }
 
-/// what the user picked in the list options sheet
-sealed class ListOption {
-  const ListOption();
-}
+// ---------------------------------------------------------------------------
+// List options sheet (long press a list, or the ⋮ button on a list)
+// ---------------------------------------------------------------------------
 
-class RenameListOption extends ListOption {
-  const RenameListOption();
-}
-
-class ChangeColorOption extends ListOption {
-  const ChangeColorOption(this.color);
-  final Color color;
-}
-
-class DeleteListOption extends ListOption {
-  const DeleteListOption();
-}
-
-/// screen 9: list options (long press menu on a list)
+/// Shows the options sheet for [list] and does whatever the user picks:
+/// rename, change color, or delete (after asking to confirm).
 ///
-/// rename, change color or delete. inbox ([TaskList.isDefault]) can't be
-/// renamed or deleted. returns null if closed without picking anything
-Future<ListOption?> showListOptionsSheet(BuildContext context, TaskList list) {
-  return showModalBottomSheet<ListOption>(
+/// Returns true if the list was deleted, so a screen showing that list
+/// knows to close.
+Future<bool> showListOptions(BuildContext context, TaskList list) async {
+  final choice = await showModalBottomSheet<_ListOptionChoice>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => _ListOptionsSheet(list: list),
   );
+  if (choice == null || !context.mounted) return false;
+
+  switch (choice.action) {
+    case _ListAction.changeColor:
+      await ListService.changeListColor(list, choice.color!);
+      return false;
+
+    case _ListAction.rename:
+      final draft = await showNewListSheet(context, existing: list);
+      if (draft == null) return false;
+      final ok = await ListService.updateList(list,
+          name: draft.name, color: draft.color);
+      if (!ok && context.mounted) showSnack(context, 'Could not update list.');
+      return false;
+
+    case _ListAction.delete:
+      final confirmed = await showTamamConfirmDialog(
+        context,
+        icon: Icons.delete_outline_rounded,
+        title: 'Delete "${list.name}"?',
+        message: list.totalCount == 0
+            ? 'This list is empty.'
+            : 'Its ${list.totalCount} tasks will move to Inbox, so no task is lost.',
+        confirmLabel: 'Delete',
+      );
+      if (!confirmed) return false;
+      final deleted = await ListService.deleteList(list);
+      if (context.mounted) {
+        showSnack(
+            context,
+            deleted
+                ? 'List deleted. Its tasks moved to Inbox.'
+                : 'Could not delete list.');
+      }
+      return deleted;
+  }
+}
+
+enum _ListAction { rename, changeColor, delete }
+
+/// What the user tapped in the options sheet ([color] is only set for changeColor).
+class _ListOptionChoice {
+  const _ListOptionChoice(this.action, [this.color]);
+
+  final _ListAction action;
+  final Color? color;
 }
 
 class _ListOptionsSheet extends StatelessWidget {
@@ -330,9 +348,9 @@ class _ListOptionsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final canEdit = !list.isDefault;
-
-    Widget divider() => Divider(height: 1, color: cs.outlineVariant);
+    final canEdit = !list.isInbox; // Inbox can't be renamed or deleted
+    final divider = Divider(height: 1, color: cs.outlineVariant);
+    void choose(_ListOptionChoice choice) => Navigator.of(context).pop(choice);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -346,42 +364,37 @@ class _ListOptionsSheet extends StatelessWidget {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: list.color,
-                  borderRadius: BorderRadius.circular(14),
-                ),
+                    color: list.displayColor,
+                    borderRadius: BorderRadius.circular(14)),
               ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(list.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.headlineSmall),
                     Text(
-                      list.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.headlineSmall,
-                    ),
-                    Text(
-                      '${list.activeCount} active · '
-                      '${list.completedCount} completed',
-                      style: textTheme.bodyMedium,
-                    ),
+                        '${list.activeCount} active · ${list.completedCount} completed',
+                        style: textTheme.bodyMedium),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          divider(),
+          divider,
           if (canEdit) ...[
             ListTile(
               contentPadding: EdgeInsets.zero,
               minTileHeight: 64,
               leading: Icon(Icons.edit_outlined, color: cs.onSurface),
               title: const Text('Rename list', style: TextStyle(fontSize: 18)),
-              onTap: () => Navigator.of(context).pop(const RenameListOption()),
+              onTap: () => choose(const _ListOptionChoice(_ListAction.rename)),
             ),
-            divider(),
+            divider,
           ],
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -398,14 +411,14 @@ class _ListOptionsSheet extends StatelessWidget {
                 const SizedBox(height: 12),
                 ColorPickerRow(
                   size: 30,
-                  selected: list.color,
+                  selected: list.displayColor,
                   onSelected: (color) =>
-                      Navigator.of(context).pop(ChangeColorOption(color)),
+                      choose(_ListOptionChoice(_ListAction.changeColor, color)),
                 ),
               ],
             ),
           ),
-          divider(),
+          divider,
           if (canEdit)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -414,12 +427,9 @@ class _ListOptionsSheet extends StatelessWidget {
               title: Text(
                 'Delete list',
                 style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: cs.error,
-                ),
+                    fontSize: 18, fontWeight: FontWeight.w700, color: cs.error),
               ),
-              onTap: () => Navigator.of(context).pop(const DeleteListOption()),
+              onTap: () => choose(const _ListOptionChoice(_ListAction.delete)),
             ),
           const SizedBox(height: 12),
           Container(
@@ -439,10 +449,8 @@ class _ListOptionsSheet extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               foregroundColor: cs.primary,
               side: BorderSide(color: cs.primary),
-              textStyle: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
+              textStyle:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Close'),

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// centered confirm dialog in our style: round icon, title, message, and
-/// cancel / action buttons next to each other.
+/// A centered "are you sure?" dialog: round icon, title, message, and
+/// Cancel / action buttons side by side. Use [destructive] = false for a
+/// green button instead of a red one.
 ///
-/// returns true if they press the action button, false otherwise
-/// (cancel, tapping outside, or back)
+/// Returns true if they press the action button, false otherwise
+/// (Cancel, tapping outside, or back).
 Future<bool> showTamamConfirmDialog(
   BuildContext context, {
   required IconData icon,
@@ -26,16 +27,13 @@ Future<bool> showTamamConfirmDialog(
   return result ?? false;
 }
 
-/// screen 24: sign out confirmation
-///
-/// returns true if they pressed "Sign out"
+/// The sign out confirmation. Returns true if they pressed "Sign out".
 Future<bool> showSignOutDialog(BuildContext context) {
   return showTamamConfirmDialog(
     context,
     icon: Icons.logout_rounded,
     title: 'Sign out?',
-    message:
-        'Your tasks are saved to your account. Sign in again to see '
+    message: 'Your tasks are saved to your account. Sign in again to see '
         'them on this or another device.',
     confirmLabel: 'Sign out',
   );
@@ -87,7 +85,9 @@ class _TamamConfirmDialog extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
                   ?.copyWith(fontSize: 16, height: 1.45),
             ),
             const SizedBox(height: 24),
@@ -130,9 +130,9 @@ class _TamamConfirmDialog extends StatelessWidget {
   }
 }
 
-/// dialog with one text field + validation (like "Edit profile").
+/// A dialog with one text field and validation (used for "Edit profile").
 ///
-/// returns the trimmed text, or null if they cancel
+/// Returns the trimmed text, or null if they cancel.
 Future<String?> showTextInputDialog(
   BuildContext context, {
   required String title,

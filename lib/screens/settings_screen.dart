@@ -1,47 +1,36 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../models/user.dart';
 import '../routes.dart';
-import '../services/tamam_backend.dart';
+import '../services/settings_service.dart';
+import '../services/task_service.dart';
 import '../widgets/tamam_dialogs.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// screen 22: settings (settings tab on the bottom bar)
-///
-/// profile, light/dark/system theme, data stuff and about
+/// Settings tab: profile, light/dark/system theme, your data, and about.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
-
-  void _showMessage(BuildContext context, String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
 
   Future<void> _deleteCompleted(BuildContext context) async {
     final confirmed = await showTamamConfirmDialog(
       context,
       icon: Icons.delete_outline_rounded,
       title: 'Delete completed tasks?',
-      message:
-          'All completed tasks and their subtasks will be deleted. '
+      message: 'All completed tasks and their subtasks will be deleted. '
           'Active tasks are kept.',
       confirmLabel: 'Delete',
     );
     if (!confirmed || !context.mounted) return;
 
-    final deletedCount = await TaskService.deleteCompletedTasks();
+    final deleted = await TaskService.deleteCompletedTasks();
     if (!context.mounted) return;
-    if (AppState.currentUserId.value == null) {
-      _showMessage(context, 'Completed tasks deleted');
-    } else if (deletedCount == 0) {
-      _showMessage(context, 'No completed tasks to delete');
-    } else {
-      _showMessage(
-        context,
-        'Deleted $deletedCount completed ${deletedCount == 1 ? 'task' : 'tasks'}',
-      );
-    }
+    showSnack(
+      context,
+      deleted == 0
+          ? 'No completed tasks to delete'
+          : 'Deleted $deleted completed ${deleted == 1 ? 'task' : 'tasks'}',
+    );
   }
 
   Future<void> _resetAppData(BuildContext context) async {
@@ -49,8 +38,7 @@ class SettingsScreen extends StatelessWidget {
       context,
       icon: Icons.restart_alt_rounded,
       title: 'Reset app data?',
-      message:
-          'This deletes all tasks and lists on this device and '
+      message: 'This deletes all tasks and lists on this device and '
           'starts fresh with an empty Inbox.',
       confirmLabel: 'Reset',
     );
@@ -58,6 +46,7 @@ class SettingsScreen extends StatelessWidget {
 
     await SettingsService.resetUserData();
     if (!context.mounted) return;
+    // restart from the splash screen so every screen reloads
     Navigator.of(context)
         .pushNamedAndRemoveUntil(Routes.splash, (route) => false);
   }
@@ -78,20 +67,20 @@ class SettingsScreen extends StatelessWidget {
             ),
 
             // profile
-            ValueListenableBuilder<AppUser>(
-              valueListenable: AppState.user,
+            ValueListenableBuilder<User?>(
+              valueListenable: AppState.currentUser,
               builder: (context, user, _) => _SettingsCard(
                 onTap: () => Navigator.of(context).pushNamed(Routes.account),
                 child: Row(
                   children: [
-                    Avatar(initial: user.initial, size: 64),
+                    Avatar(initial: user?.initial ?? '?', size: 64),
                     const SizedBox(width: 18),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user.firstName,
+                            user?.firstName ?? '',
                             style: textTheme.titleLarge,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -237,8 +226,8 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// light / dark / system switch. sets AppState.themeMode which MaterialApp
-/// listens to
+/// Light / Dark / System switch. It sets AppState.themeMode, which
+/// MaterialApp listens to.
 class _ThemePicker extends StatelessWidget {
   const _ThemePicker();
 
@@ -288,19 +277,7 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: cs.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: padding, child: child),
-      ),
-    );
+    return TamamCard(radius: 18, padding: padding, onTap: onTap, child: child);
   }
 }
 

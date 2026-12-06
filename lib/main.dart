@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'database/demo_account.dart';
+
 import 'app_state.dart';
+import 'models/task_list.dart';
 import 'routes.dart';
 import 'screens/account_screen.dart';
 import 'screens/add_task_screen.dart';
@@ -13,12 +14,12 @@ import 'screens/sign_in_screen.dart';
 import 'screens/sign_up_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/welcome_screen.dart';
-import 'services/tamam_backend.dart';
+import 'services/settings_service.dart';
 import 'theme/tamam_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await DemoAccount.ensureCreated();
+  // load the saved theme before the first frame so the colors don't flash
   await SettingsService.loadTheme();
   runApp(const TamamApp());
 }
@@ -28,6 +29,7 @@ class TamamApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // rebuild the whole app when the theme changes in Settings
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: AppState.themeMode,
       builder: (context, mode, _) => MaterialApp(
@@ -47,27 +49,18 @@ class TamamApp extends StatelessWidget {
           Routes.completedTasks: (_) => const CompletedTasksScreen(),
           Routes.exportReport: (_) => const ExportReportScreen(),
           Routes.search: (_) => const SearchScreen(),
-        },
-        onGenerateRoute: (settings) {
-          if (settings.name == Routes.listDetails &&
-              settings.arguments is TaskList) {
-            final list = settings.arguments! as TaskList;
-            return MaterialPageRoute<void>(
-              settings: settings,
-              builder: (_) => ListDetailsScreen(list: list),
-            );
-          }
-          if (settings.name == Routes.addTask) {
-            final list =
-                settings.arguments is TaskList ? settings.arguments as TaskList : null;
-            return MaterialPageRoute<bool>(
-              settings: settings,
-              builder: (_) => AddTaskScreen(initialList: list),
-            );
-          }
-          return null;
+          // these two read an optional TaskList passed as `arguments`
+          Routes.listDetails: (context) =>
+              ListDetailsScreen(list: _listArgument(context)),
+          Routes.addTask: (context) =>
+              AddTaskScreen(initialList: _listArgument(context)),
         },
       ),
     );
+  }
+
+  static TaskList? _listArgument(BuildContext context) {
+    final argument = ModalRoute.of(context)?.settings.arguments;
+    return argument is TaskList ? argument : null;
   }
 }

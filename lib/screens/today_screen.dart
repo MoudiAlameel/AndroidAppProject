@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../database/db_dates.dart';
 import '../models/task.dart';
+import '../models/user.dart';
 import '../routes.dart';
-import '../services/tamam_backend.dart';
+import '../services/task_service.dart';
 import '../widgets/tamam_widgets.dart';
 import '../widgets/task_tile.dart';
-import 'empty_list_screen.dart';
 import 'task_details_screen.dart';
 
+/// Today tab: greeting, day progress, overdue banner, a Mon-Sun week strip,
+/// and the tasks due on the selected day.
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
 
@@ -19,8 +21,8 @@ class TodayScreen extends StatefulWidget {
 
 class _TodayScreenState extends State<TodayScreen> {
   DateTime _selectedDate = DateTime.now();
-  List<Task> _tasks = const [];
-  List<Task> _overdue = const [];
+  List<Task> _tasks = [];
+  List<Task> _overdue = [];
   int _doneCount = 0;
   int _totalCount = 0;
   bool _loading = true;
@@ -28,32 +30,24 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   void initState() {
     super.initState();
-    AppState.lists.addListener(_onDataChanged);
-    AppState.currentUserId.addListener(_onDataChanged);
+    // reload whenever tasks change somewhere else (the lists reload after
+    // every task change) or a different user signs in
+    AppState.lists.addListener(_load);
+    AppState.currentUser.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
-    AppState.lists.removeListener(_onDataChanged);
-    AppState.currentUserId.removeListener(_onDataChanged);
+    AppState.lists.removeListener(_load);
+    AppState.currentUser.removeListener(_load);
     super.dispose();
   }
 
-  void _onDataChanged() {
-    if (mounted) _load();
-  }
-
   Future<void> _load() async {
-    if (AppState.currentUserId.value == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-
     final tasks = await TaskService.getTasksDueOn(_selectedDate);
     final overdue = await TaskService.getOverdueTasks();
     final progress = await TaskService.getDayProgress(_selectedDate);
-
     if (!mounted) return;
     setState(() {
       _tasks = tasks;
@@ -64,27 +58,34 @@ class _TodayScreenState extends State<TodayScreen> {
     });
   }
 
+  void _selectDay(DateTime day) {
+    setState(() => _selectedDate = day);
+    _load();
+  }
+
   String _greeting(String name) {
     final hour = DateTime.now().hour;
-    String prefix = 'Good evening';
+    var greeting = 'Good evening';
     if (hour < 12) {
-      prefix = 'Good morning';
+      greeting = 'Good morning';
     } else if (hour < 17) {
-      prefix = 'Good afternoon';
+      greeting = 'Good afternoon';
     }
-    if (name.isEmpty) return prefix;
-    return '$prefix, $name';
+    return name.isEmpty ? greeting : '$greeting, $name';
   }
 
   Future<void> _addTask() async {
-    final added = await Navigator.of(context).pushNamed(Routes.addTask);
-    if (added == true) await _load();
+    await Navigator.of(context).pushNamed(Routes.addTask);
+    await _load();
   }
 
   Future<void> _openTask(Task task) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => TaskDetailsScreen(taskId: task.id)),
-    );
+    await TaskDetailsScreen.open(context, task.id);
+    await _load();
+  }
+
+  Future<void> _toggleTask(Task task) async {
+    await toggleTaskWithPrompt(context, task);
     await _load();
   }
 
@@ -93,35 +94,32 @@ class _TodayScreenState extends State<TodayScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => DraggableScrollableSheet(
+      builder: (sheetContext) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.55,
-        builder: (context, controller) => Padding(
+        builder: (_, scrollController) => Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Overdue tasks (${_overdue.length})',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
+              Text('Overdue tasks (${_overdue.length})',
+                  style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 12),
               Expanded(
                 child: ListView.separated(
-                  controller: controller,
+                  controller: scrollController,
                   itemCount: _overdue.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, i) {
+                  itemBuilder: (_, i) {
                     final task = _overdue[i];
                     return TaskTile(
                       task: task,
                       onToggle: () async {
-                        await toggleTaskWithPrompt(context, task);
-                        if (context.mounted) Navigator.of(context).pop();
-                        await _load();
+                        Navigator.of(sheetContext).pop();
+                        await _toggleTask(task);
                       },
                       onTap: () async {
-                        Navigator.of(context).pop();
+                        Navigator.of(sheetContext).pop();
                         await _openTask(task);
                       },
                     );
@@ -135,23 +133,10 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
-  List<DateTime> _weekDays() {
-    final monday = DateTime.parse(
-      DbDates.startOfWeek(DbDates.formatDate(_selectedDate)),
-    );
-    return List.generate(
-      7,
-      (i) => DateTime(monday.year, monday.month, monday.day + i),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final selectedKey = DbDates.formatDate(_selectedDate);
-    final week = _weekDays();
-    const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
@@ -169,29 +154,21 @@ class _TodayScreenState extends State<TodayScreen> {
                 children: [
                   const TamamLogo(size: 38),
                   const Spacer(),
-                  Text(
-                    DbDates.today(),
-                    style: textTheme.bodyMedium,
-                  ),
+                  Text(DbDates.today(), style: textTheme.bodyMedium),
                 ],
               ),
               const SizedBox(height: 18),
-              ValueListenableBuilder<AppUser>(
-                valueListenable: AppState.user,
-                builder: (context, user, _) => Text(
-                  _greeting(user.firstName),
-                  style: textTheme.headlineLarge,
-                ),
+              ValueListenableBuilder<User?>(
+                valueListenable: AppState.currentUser,
+                builder: (_, user, __) => Text(_greeting(user?.firstName ?? ''),
+                    style: textTheme.headlineLarge),
               ),
               const SizedBox(height: 14),
-              // progress card
-              Container(
+
+              // day progress
+              TamamCard(
+                radius: 18,
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: cs.outlineVariant),
-                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -199,10 +176,8 @@ class _TodayScreenState extends State<TodayScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('Day progress', style: textTheme.titleMedium),
-                        Text(
-                          '$_doneCount of $_totalCount done',
-                          style: textTheme.bodyMedium,
-                        ),
+                        Text('$_doneCount of $_totalCount done',
+                            style: textTheme.bodyMedium),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -216,6 +191,8 @@ class _TodayScreenState extends State<TodayScreen> {
                   ],
                 ),
               ),
+
+              // overdue banner
               if (_overdue.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Material(
@@ -226,82 +203,20 @@ class _TodayScreenState extends State<TodayScreen> {
                     title: Text(
                       '${_overdue.length} overdue ${_overdue.length == 1 ? 'task' : 'tasks'}',
                       style: TextStyle(
-                        color: cs.error,
-                        fontWeight: FontWeight.w700,
-                      ),
+                          color: cs.error, fontWeight: FontWeight.w700),
                     ),
                     trailing: TextButton(
-                      onPressed: _showOverdueSheet,
-                      child: const Text('Review'),
-                    ),
+                        onPressed: _showOverdueSheet,
+                        child: const Text('Review')),
                   ),
                 ),
               ],
               const SizedBox(height: 16),
-              // week strip
-              Row(
-                children: [
-                  for (var i = 0; i < week.length; i++)
-                    Expanded(
-                      child: Builder(
-                        builder: (context) {
-                          final isSelected =
-                              DbDates.formatDate(week[i]) == selectedKey;
-                          return Padding(
-                            padding: EdgeInsets.only(right: i < 6 ? 6 : 0),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () {
-                                setState(() => _selectedDate = week[i]);
-                                _load();
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected ? cs.primary : cs.surface,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? cs.primary
-                                        : cs.outlineVariant,
-                                  ),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      dayLabels[i],
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: isSelected
-                                            ? Colors.white
-                                            : cs.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${week[i].day}',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
-                                        color: isSelected
-                                            ? Colors.white
-                                            : cs.onSurface,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              ),
+
+              _WeekStrip(selectedDate: _selectedDate, onSelect: _selectDay),
               const SizedBox(height: 18),
+
+              // tasks for the selected day
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.only(top: 40),
@@ -314,19 +229,81 @@ class _TodayScreenState extends State<TodayScreen> {
                   onAddTask: _addTask,
                 )
               else
-                for (var i = 0; i < _tasks.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 10),
-                  TaskTile(
-                    task: _tasks[i],
-                    onToggle: () async {
-                      await toggleTaskWithPrompt(context, _tasks[i]);
-                      await _load();
-                    },
-                    onTap: () => _openTask(_tasks[i]),
+                for (final task in _tasks)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TaskTile(
+                        task: task,
+                        onToggle: () => _toggleTask(task),
+                        onTap: () => _openTask(task)),
                   ),
-                ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 7 day buttons (Mon to Sun) for the week that [selectedDate] is in.
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.selectedDate, required this.onSelect});
+
+  final DateTime selectedDate;
+  final ValueChanged<DateTime> onSelect;
+
+  static const _dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  @override
+  Widget build(BuildContext context) {
+    final monday = DbDates.startOfWeek(selectedDate);
+    return Row(
+      children: [
+        for (var i = 0; i < 7; i++)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: i < 6 ? 6 : 0),
+              child: _dayButton(context, i,
+                  DateTime(monday.year, monday.month, monday.day + i)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _dayButton(BuildContext context, int index, DateTime day) {
+    final cs = Theme.of(context).colorScheme;
+    final selected = DateUtils.isSameDay(day, selectedDate);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => onSelect(day),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? cs.primary : cs.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: selected ? cs.primary : cs.outlineVariant),
+        ),
+        child: Column(
+          children: [
+            Text(
+              _dayLetters[index],
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : cs.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${day.day}',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: selected ? Colors.white : cs.onSurface,
+              ),
+            ),
+          ],
         ),
       ),
     );

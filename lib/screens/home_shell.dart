@@ -7,15 +7,13 @@ import 'lists_screen.dart';
 import 'settings_screen.dart';
 import 'today_screen.dart';
 
-/// main screen after signing in: bottom bar + its 4 tabs.
+/// The main screen after signing in: the bottom bar and its 4 tabs.
 ///
-/// today and insights are being made by other teammates. pass their screens
-/// in [today] and [insights], until then it shows a placeholder
+/// The selected tab lives in [AppState.homeTab], so other screens can switch
+/// tabs too. IndexedStack keeps every tab alive, so switching tabs doesn't
+/// lose your scroll position.
 class HomeShell extends StatelessWidget {
-  const HomeShell({super.key, this.today, this.insights});
-
-  final Widget? today;
-  final Widget? insights;
+  const HomeShell({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -24,36 +22,16 @@ class HomeShell extends StatelessWidget {
       builder: (context, index, _) => Scaffold(
         body: IndexedStack(
           index: index,
-          children: [
-            today ?? const TodayScreen(),
-            const ListsScreen(),
-            insights ?? const InsightsScreen(),
-            const SettingsScreen(),
+          children: const [
+            TodayScreen(),
+            ListsScreen(),
+            InsightsScreen(),
+            SettingsScreen(),
           ],
         ),
         bottomNavigationBar: TamamBottomNav(
           selectedIndex: index,
           onSelected: (i) => AppState.homeTab.value = i,
-        ),
-      ),
-    );
-  }
-}
-
-/// placeholder for a screen someone else is still building
-class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen({super.key, required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Text(
-          '$title screen goes here',
-          style: Theme.of(context).textTheme.bodyMedium,
         ),
       ),
     );

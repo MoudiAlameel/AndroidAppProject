@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
-import '../services/tamam_backend.dart';
+import '../services/auth_service.dart';
 import '../theme/tamam_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/tamam_widgets.dart';
 
-/// screen 3: sign in
-///
-/// email + password, and a link to sign up
+/// Sign in with email + password, with a link to Sign up.
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
 
@@ -36,35 +34,18 @@ class _SignInScreenState extends State<SignInScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _loading = true);
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-
-    try {
-      final result = await AuthService.signIn(email, password);
-      if (!mounted) return;
-
-      if (result.success) {
-        _goHome();
-      } else {
-        _showError(result.errorMessage ?? 'Email or password is incorrect.');
-      }
-    } catch (_) {
-      _showError('Could not sign in. Please try again.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  void _goHome() {
-    Navigator.of(context)
-        .pushNamedAndRemoveUntil(Routes.home, (route) => false);
-  }
-
-  void _showError(String message) {
+    final error = await AuthService.signIn(
+        _emailController.text.trim(), _passwordController.text);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    setState(() => _loading = false);
+
+    if (error == null) {
+      // remove every screen behind home, so Back doesn't return to sign in
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(Routes.home, (route) => false);
+    } else {
+      showSnack(context, error);
+    }
   }
 
   @override
