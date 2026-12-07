@@ -514,7 +514,7 @@ class DatabaseHelper {
   }
 
   // ---------------------------------------------------------------------------
-  // Totals (Today header, Insights, Completed screen)
+  // Totals (Today header, Completed screen)
   // ---------------------------------------------------------------------------
 
   /// "3 of 8 done" for tasks due on [date].

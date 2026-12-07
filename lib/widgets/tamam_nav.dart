@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../routes.dart';
 
-/// The bottom bar: Today, Lists, Insights, Settings.
+/// The bottom bar: Today, Lists, Settings.
 ///
 /// On the home screen pass [onSelected] to switch tabs. On a screen pushed on
 /// top (Account, a list) leave it out: tapping a tab then selects it and goes
@@ -17,8 +17,7 @@ class TamamBottomNav extends StatelessWidget {
 
   static const int today = 0;
   static const int lists = 1;
-  static const int insights = 2;
-  static const int settings = 3;
+  static const int settings = 2;
 
   final int selectedIndex;
   final ValueChanged<int>? onSelected;
@@ -50,10 +49,6 @@ class TamamBottomNav extends StatelessWidget {
           NavigationDestination(
             icon: Icon(Icons.format_list_bulleted_rounded),
             label: 'Lists',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_rounded),
-            label: 'Insights',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
