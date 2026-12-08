@@ -33,8 +33,7 @@ Future<bool> showSignOutDialog(BuildContext context) {
     context,
     icon: Icons.logout_rounded,
     title: 'Sign out?',
-    message: 'Your tasks are saved to your account. Sign in again to see '
-        'them on this or another device.',
+    message: 'Your tasks are saved to your account. Sign in again to see them.',
     confirmLabel: 'Sign out',
   );
 }

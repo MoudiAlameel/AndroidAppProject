@@ -76,7 +76,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     Text('Welcome back', style: textTheme.headlineLarge),
                     const SizedBox(height: 8),
                     const Text(
-                      'Sign in to see your tasks on any device.',
+                      'Sign in to see your tasks.',
                       style: TextStyle(
                         fontSize: 17,
                         color: TamamColors.textMuted,
