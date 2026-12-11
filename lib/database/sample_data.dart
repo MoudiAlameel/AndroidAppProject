@@ -9,7 +9,8 @@ import 'db_dates.dart';
 /// DemoAccount.ensureCreated() calls this once, on first launch.
 ///
 /// What you get (any day): 17 active tasks (2 of them overdue) and 14
-/// completed ones from the last 6 days.
+/// completed ones from the last 6 days. 7 of them have a place on campus
+/// for the Map tab.
 class SampleData {
   static const int _low = Task.priorityLow;
   static const int _normal = Task.priorityNormal;
@@ -18,6 +19,7 @@ class SampleData {
   final DatabaseHelper _db;
   final DateTime _now;
   final DateTime _today;
+  int _userId = 0;
 
   SampleData._(this._db, this._now)
       : _today = DateTime(_now.year, _now.month, _now.day);
@@ -30,6 +32,7 @@ class SampleData {
   }
 
   Future<void> _fill(int userId) async {
+    _userId = userId;
     final inbox = await _db.getInboxId(userId);
     final uni = await _listOrInbox(userId, 'University', inbox);
     final personal = await _listOrInbox(userId, 'Personal', inbox);
@@ -96,6 +99,15 @@ class SampleData {
     await _done(shopping, 'Buy USB cable', -2, null, _low, _daysAgo(2, 17, 15));
     await _done(shopping, 'Coffee beans', -5, null, _low, _daysAgo(5, 18, 50));
 
+    // -- places for the Map tab --
+    await _place('Submit lab', 'Computer Science building', 26.3935, 50.1897);
+    await _place('Mobile project demo', 'Lab 3', 26.3931, 50.1904);
+    await _place('Review mobile slides', 'Library', 26.3911, 50.1929);
+    await _place('Statistics quiz revision', 'Library', 26.3911, 50.1929);
+    await _place('Buy notebooks', 'Campus bookstore', 26.3920, 50.1938);
+    await _place('Groceries for the week', 'Supermarket', 26.3984, 50.1795);
+    await _place('Morning gym session', 'Campus gym', 26.3949, 50.1937);
+
     // -- inbox: 2 open, 2 done --
     await _open(
         inbox, 'Reply to group chat about the report', 0, null, _low, null, 1);
@@ -147,6 +159,19 @@ class SampleData {
             isDone: !s.startsWith('+')))
         .toList();
     return _db.addTask(task, list);
+  }
+
+  /// Gives the demo task called [title] a place on the map.
+  Future<void> _place(
+      String title, String name, double latitude, double longitude) async {
+    final database = await _db.database;
+    await database.update(
+      'tasks',
+      {'location_name': name, 'latitude': latitude, 'longitude': longitude},
+      where:
+          'title = ? AND list_id IN (SELECT list_id FROM lists WHERE user_id = ?)',
+      whereArgs: [title, _userId],
+    );
   }
 
   // Give the demo rows realistic "added" times instead of all "just now".

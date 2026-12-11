@@ -65,6 +65,10 @@ class DatabaseHelper {
       completed_at TEXT,
       created_at   TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
       updated_at   TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+      location_name TEXT,
+      latitude     REAL CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90),
+      longitude    REAL CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180),
+      CHECK ((latitude IS NULL) = (longitude IS NULL)),
       CHECK (due_time IS NULL OR due_date IS NOT NULL),
       CHECK ((is_completed = 0 AND completed_at IS NULL) OR (is_completed = 1 AND completed_at IS NOT NULL)),
       FOREIGN KEY (list_id) REFERENCES lists (list_id) ON DELETE CASCADE
@@ -82,6 +86,13 @@ class DatabaseHelper {
       FOREIGN KEY (task_id) REFERENCES tasks (task_id) ON DELETE CASCADE
     )''',
     'CREATE INDEX idx_subtasks_task ON subtasks (task_id)',
+  ];
+
+  // Upgrade from version 1: the task location columns.
+  static const List<String> _addLocationColumns = [
+    'ALTER TABLE tasks ADD COLUMN location_name TEXT',
+    'ALTER TABLE tasks ADD COLUMN latitude REAL',
+    'ALTER TABLE tasks ADD COLUMN longitude REAL',
   ];
 
   // Every task query joins its list, so each Task knows its list name + color.
@@ -116,7 +127,7 @@ class DatabaseHelper {
     final path = p.join(await getDatabasesPath(), 'tamam.db');
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onConfigure: (db) async {
         // SQLite only enforces foreign keys if you turn them on per connection
         await db.execute('PRAGMA foreign_keys = ON');
@@ -126,8 +137,16 @@ class DatabaseHelper {
           await db.execute(sql);
         }
       },
-      // If the schema changes later, bump `version` and add an onUpgrade that
-      // ALTERs the tables (never drop them, or users lose their tasks).
+      // Version 2 added a place to tasks (the Map feature). Old databases
+      // get the new columns with ALTER TABLE, so nobody loses their tasks.
+      // If the schema changes again, bump `version` and add another step.
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          for (final sql in _addLocationColumns) {
+            await db.execute(sql);
+          }
+        }
+      },
     );
   }
 
@@ -447,6 +466,17 @@ class DatabaseHelper {
     return _queryTasks(sql, args);
   }
 
+  /// The user's tasks that have a place, for the Map tab. With
+  /// [includeCompleted] false only open tasks are returned.
+  Future<List<Task>> getTasksWithLocation(int userId,
+      {bool includeCompleted = false}) {
+    final status = includeCompleted ? '' : ' AND t.is_completed = 0';
+    return _queryTasks(
+        '${_selectTasks}WHERE l.user_id = ? AND t.latitude IS NOT NULL$status '
+        'ORDER BY ${_orderBy(TaskSort.dueDate)}',
+        [userId]);
+  }
+
   /// Marks a task done. With [completeSubtasks] it also checks off all its
   /// subtasks (the "Complete all" button).
   Future<bool> setTaskCompleted(int taskId, {bool completeSubtasks = false}) {
@@ -650,6 +680,11 @@ class DatabaseHelper {
       'due_date': dueDate,
       'due_time': dueDate == null ? null : _emptyToNull(task.dueTime),
       'priority': task.priority,
+      // latitude and longitude are saved together or not at all
+      'location_name':
+          task.hasLocation ? _emptyToNull(task.locationName) : null,
+      'latitude': task.hasLocation ? task.latitude : null,
+      'longitude': task.hasLocation ? task.longitude : null,
     };
   }
 

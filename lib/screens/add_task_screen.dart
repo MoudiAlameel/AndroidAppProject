@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../app_state.dart';
 import '../database/db_dates.dart';
@@ -7,6 +8,7 @@ import '../models/task.dart';
 import '../models/task_list.dart';
 import '../services/task_service.dart';
 import '../widgets/tamam_widgets.dart';
+import 'location_picker_screen.dart';
 
 /// The form for adding a new task, or editing one when [existingTask] is set.
 ///
@@ -40,6 +42,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   TimeOfDay? _dueTime;
   int _priority = Task.priorityNormal;
   final List<Subtask> _subtasks = [];
+  PickedLocation? _location;
   bool _saving = false;
 
   // The due date/time the task had before editing. An old task may keep a
@@ -69,6 +72,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         final parts = task.dueTime!.split(':');
         _dueTime =
             TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+      }
+      if (task.hasLocation) {
+        _location = PickedLocation(
+            name: task.locationName,
+            point: LatLng(task.latitude!, task.longitude!));
       }
       _originalDueDate = _dueDate;
       _originalDueTime = _dueTime;
@@ -122,6 +130,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     if (picked != null && mounted) setState(() => _dueTime = picked);
   }
 
+  Future<void> _pickLocation() async {
+    final picked = await LocationPickerScreen.open(context, initial: _location);
+    if (picked != null && mounted) setState(() => _location = picked);
+  }
+
   void _addSubtask() {
     final text = _subtaskController.text.trim();
     if (text.isEmpty) return;
@@ -173,7 +186,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
           ? null
           : DbDates.formatTime(
               DateTime(0, 1, 1, _dueTime!.hour, _dueTime!.minute))
-      ..priority = _priority;
+      ..priority = _priority
+      ..locationName = _location?.name
+      ..latitude = _location?.point.latitude
+      ..longitude = _location?.point.longitude;
 
     setState(() => _saving = true);
     final ok = _isEdit
@@ -268,6 +284,30 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                       _dueDate = null;
                       _dueTime = null;
                     }),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            const FieldLabel('Location'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickLocation,
+                    icon: const Icon(Icons.place_outlined),
+                    label: Text(
+                      _location == null
+                          ? 'Add location'
+                          : (_location!.name ?? 'Pinned location'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                if (_location != null)
+                  IconButton(
+                    tooltip: 'Remove location',
+                    onPressed: () => setState(() => _location = null),
                     icon: const Icon(Icons.close_rounded),
                   ),
               ],

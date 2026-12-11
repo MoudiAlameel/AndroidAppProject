@@ -10,6 +10,9 @@ enum TaskSort { dueDate, priority, newest, title, completedDate }
 ///   dueDate     "yyyy-MM-dd"           e.g. 2026-11-26
 ///   dueTime     "HH:mm"                e.g. 18:00
 ///   completedAt "yyyy-MM-dd HH:mm:ss"  e.g. 2026-11-26 16:40:00
+///
+/// A task can also have a place (shown on the Map tab): a name such as
+/// "Library" plus the latitude and longitude picked on the map.
 class Task {
   static const int priorityLow = 0;
   static const int priorityNormal = 1;
@@ -26,6 +29,9 @@ class Task {
   String? completedAt;
   String? createdAt;
   String? updatedAt;
+  String? locationName;
+  double? latitude;
+  double? longitude;
 
   // Read-only: filled in by joining the lists table, so a task tile can show
   // "University" in the right color without a second query.
@@ -44,6 +50,9 @@ class Task {
     this.completedAt,
     this.createdAt,
     this.updatedAt,
+    this.locationName,
+    this.latitude,
+    this.longitude,
     this.listName,
     this.listColor,
   });
@@ -60,9 +69,22 @@ class Task {
         completedAt: map['completed_at'] as String?,
         createdAt: map['created_at'] as String?,
         updatedAt: map['updated_at'] as String?,
+        locationName: map['location_name'] as String?,
+        latitude: (map['latitude'] as num?)?.toDouble(),
+        longitude: (map['longitude'] as num?)?.toDouble(),
         listName: map['list_name'] as String?,
         listColor: map['list_color'] as String?,
       );
+
+  /// True if a place was picked on the map for this task.
+  bool get hasLocation => latitude != null && longitude != null;
+
+  /// The place name, or "Pinned location" if only a pin was dropped.
+  String get locationLabel {
+    if (!hasLocation) return '';
+    final name = locationName?.trim() ?? '';
+    return name.isEmpty ? 'Pinned location' : name;
+  }
 
   bool get hasDueDate => dueDate != null && dueDate!.isNotEmpty;
 

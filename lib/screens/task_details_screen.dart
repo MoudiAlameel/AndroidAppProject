@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/subtask.dart';
 import '../models/task.dart';
@@ -6,12 +8,14 @@ import '../models/task_list.dart';
 import '../services/task_service.dart';
 import '../theme/tamam_theme.dart';
 import '../widgets/tamam_dialogs.dart';
+import '../widgets/tamam_map.dart';
 import '../widgets/tamam_widgets.dart';
 import '../widgets/task_tile.dart';
 import 'add_task_screen.dart';
 
 /// One task: title, list, priority, due date, notes and its subtask
-/// checklist, with Edit and Delete buttons.
+/// checklist, its place on a small map (if it has one), with Edit and
+/// Delete buttons.
 class TaskDetailsScreen extends StatefulWidget {
   const TaskDetailsScreen({super.key, required this.taskId});
 
@@ -179,6 +183,42 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
               ],
             ),
           ),
+          if (task.hasLocation) ...[
+            const SizedBox(height: 20),
+            Text('Location', style: textTheme.titleLarge),
+            const SizedBox(height: 10),
+            TamamCard(
+              radius: 18,
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 180,
+                    child: TamamMap(
+                      center: LatLng(task.latitude!, task.longitude!),
+                      zoom: 16,
+                      interactive: false,
+                      children: [
+                        MarkerLayer(markers: [
+                          TamamPin.marker(
+                            point: LatLng(task.latitude!, task.longitude!),
+                            color: listColor,
+                          ),
+                        ]),
+                      ],
+                    ),
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.place_outlined, color: listColor),
+                    title: Text(task.locationLabel),
+                    subtitle: Text('${task.latitude!.toStringAsFixed(5)}, '
+                        '${task.longitude!.toStringAsFixed(5)}'),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (_subtasks.isNotEmpty) ...[
             const SizedBox(height: 20),
             Text('Subtasks', style: textTheme.titleLarge),

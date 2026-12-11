@@ -9,7 +9,7 @@ class Routes {
   static const String signIn = '/sign-in';
   static const String signUp = '/sign-up';
 
-  /// The main screen with the bottom bar (Today, Lists, Settings).
+  /// The main screen with the bottom bar (Today, Lists, Map, Settings).
   static const String home = '/home';
 
   static const String account = '/account';

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqlite3/open.dart';
 import 'package:tamam/app_state.dart';
@@ -15,16 +16,22 @@ import 'package:tamam/models/task.dart';
 import 'package:tamam/models/user.dart';
 import 'package:tamam/routes.dart';
 import 'package:tamam/screens/account_screen.dart';
+import 'package:tamam/screens/add_task_screen.dart';
 import 'package:tamam/screens/list_details_screen.dart';
 import 'package:tamam/screens/lists_screen.dart';
+import 'package:tamam/screens/location_picker_screen.dart';
+import 'package:tamam/screens/map_screen.dart';
 import 'package:tamam/screens/settings_screen.dart';
 import 'package:tamam/screens/sign_in_screen.dart';
 import 'package:tamam/screens/sign_up_screen.dart';
+import 'package:tamam/screens/task_details_screen.dart';
 import 'package:tamam/screens/welcome_screen.dart';
 import 'package:tamam/services/auth_service.dart';
 import 'package:tamam/services/list_service.dart';
+import 'package:tamam/services/task_service.dart';
 import 'package:tamam/theme/tamam_theme.dart';
 import 'package:tamam/utils/validators.dart';
+import 'package:tamam/widgets/tamam_map.dart';
 
 /// puts a screen in a MaterialApp with our theme and some simple routes
 Widget wrap(Widget screen, {ThemeMode mode = ThemeMode.light}) {
@@ -148,6 +155,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     AppState.clear();
     AppState.themeMode.value = ThemeMode.system;
+    // no network map tiles in tests (the pins and lists still draw)
+    TamamMap.showTiles = false;
   });
 
   tearDown(() async {
@@ -440,6 +449,146 @@ void main() {
     expect(find.text('ADD TASK PAGE'), findsOneWidget);
   });
 
+  group('Map', () {
+    test('a task keeps its place, and loses it when removed', () async {
+      final db = DatabaseHelper.instance;
+      final userId = await seedStudent();
+      final inboxId = await db.getInboxId(userId);
+      final task = Task(
+        listId: inboxId,
+        title: 'Return library book',
+        locationName: 'Library',
+        latitude: 26.3911,
+        longitude: 50.1929,
+      );
+      final taskId = await db.addTask(task, []);
+      expect(taskId, greaterThan(0));
+      await db.addTask(Task(listId: inboxId, title: 'No place'), []);
+
+      await db.close(); // still there after reopening SQLite
+      var saved = (await db.getTask(taskId))!;
+      expect(saved.hasLocation, isTrue);
+      expect(saved.locationLabel, 'Library');
+      expect(saved.latitude, closeTo(26.3911, 1e-9));
+      expect(saved.longitude, closeTo(50.1929, 1e-9));
+
+      final onMap = await db.getTasksWithLocation(userId);
+      expect(onMap.map((t) => t.title), ['Return library book']);
+
+      // finished tasks only show with "Show completed"
+      await db.setTaskCompleted(taskId);
+      expect(await db.getTasksWithLocation(userId), isEmpty);
+      expect(
+        await db.getTasksWithLocation(userId, includeCompleted: true),
+        hasLength(1),
+      );
+
+      // a name without coordinates is not saved
+      saved
+        ..latitude = null
+        ..longitude = null;
+      expect(await db.updateTask(saved, null), isTrue);
+      saved = (await db.getTask(taskId))!;
+      expect(saved.hasLocation, isFalse);
+      expect(saved.locationName, isNull);
+    });
+
+    test('an old version 1 database gets the place columns', () async {
+      final path = p.join(await getDatabasesPath(), 'tamam.db');
+      final old = await databaseFactory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) => db.execute(
+            'CREATE TABLE tasks (task_id INTEGER PRIMARY KEY AUTOINCREMENT, '
+            'list_id INTEGER NOT NULL, title TEXT NOT NULL)',
+          ),
+        ),
+      );
+      await old.insert('tasks', {'list_id': 1, 'title': 'Old task'});
+      await old.close();
+
+      final db = await DatabaseHelper.instance.database;
+      expect(await db.getVersion(), 2);
+      final rows = await db.query('tasks');
+      expect(rows.single['title'], 'Old task');
+      expect(rows.single.containsKey('latitude'), isTrue);
+      expect(rows.single['latitude'], isNull);
+    });
+
+    testWidgets('pick a place for a new task, then see it on the map', (
+      tester,
+    ) async {
+      await signInAsStudent();
+      usePhoneSize(tester);
+      // the form pops itself after saving, so open it from a start page
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const AddTaskScreen()),
+                ),
+                child: const Text('OPEN FORM'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tapText(tester, 'OPEN FORM');
+
+      await tester.enterText(find.byType(TextFormField).first, 'Study group');
+      await tapText(tester, 'Add location');
+      expect(find.byType(LocationPickerScreen), findsOneWidget);
+
+      // saving without a pin asks for one
+      await tapText(tester, 'Save location');
+      expect(find.text('Tap the map to drop a pin first.'), findsOneWidget);
+
+      // a quick place drops the pin and fills in the name
+      await tapText(tester, 'Library');
+      expect(find.byKey(const ValueKey('picked-pin')), findsOneWidget);
+      await tapText(tester, 'Save location');
+      expect(find.byType(LocationPickerScreen), findsNothing);
+      expect(find.text('Library'), findsOneWidget);
+
+      await tapText(tester, 'Save task');
+      final onMap = await TaskService.getTasksWithLocation();
+      expect(onMap.single.title, 'Study group');
+      expect(onMap.single.locationName, 'Library');
+
+      // the Map tab lists it with its pin
+      await tester.pumpWidget(
+        KeyedSubtree(key: UniqueKey(), child: wrap(const MapScreen())),
+      );
+      await settle(tester);
+      expect(find.text('1 task with a place'), findsOneWidget);
+      expect(find.text('Study group'), findsOneWidget);
+      expect(find.byKey(ValueKey('pin-${onMap.single.id}')), findsOneWidget);
+
+      // and Task details shows the place
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: UniqueKey(),
+          child: wrap(TaskDetailsScreen(taskId: onMap.single.id)),
+        ),
+      );
+      await settle(tester);
+      await reveal(tester, 'Location');
+      expect(find.text('Library'), findsOneWidget);
+    });
+
+    testWidgets('Map tab with no places', (tester) async {
+      await signInAsStudent();
+      usePhoneSize(tester);
+      await tester.pumpWidget(wrap(const MapScreen()));
+      await settle(tester);
+      expect(find.text('No places yet'), findsOneWidget);
+      expect(find.text('0 tasks with a place'), findsOneWidget);
+    });
+  });
+
   testWidgets('Full app: home tabs and Account from Settings', (tester) async {
     await seedStudent();
     usePhoneSize(tester);
@@ -458,6 +607,10 @@ void main() {
 
     await tapText(tester, 'Lists');
     expect(find.text('Your lists'), findsOneWidget);
+
+    await tapText(tester, 'Map');
+    expect(find.text('Task map'), findsOneWidget);
+    await tapText(tester, 'Lists');
 
     // open a list then use the bottom bar to go to settings
     await tapText(tester, 'University');

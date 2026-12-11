@@ -11,7 +11,7 @@ import 'tamam_widgets.dart';
 /// Marks a task done (or reopens it if it's already done).
 ///
 /// If the task still has unchecked subtasks, it first asks whether to check
-/// them off too.
+/// them off too. Cancelling that question leaves the task as it was.
 Future<void> toggleTaskWithPrompt(BuildContext context, Task task) async {
   if (task.isCompleted) {
     await TaskService.reopenTask(task.id);
@@ -19,9 +19,9 @@ Future<void> toggleTaskWithPrompt(BuildContext context, Task task) async {
   }
 
   final openSubtasks = await TaskService.countOpenSubtasks(task.id);
-  var completeSubtasks = false;
-  if (openSubtasks > 0 && context.mounted) {
-    completeSubtasks = await showTamamConfirmDialog(
+  if (openSubtasks > 0) {
+    if (!context.mounted) return;
+    final confirmed = await showTamamConfirmDialog(
       context,
       icon: Icons.checklist_rounded,
       title: 'Complete all subtasks?',
@@ -31,8 +31,9 @@ Future<void> toggleTaskWithPrompt(BuildContext context, Task task) async {
       confirmLabel: 'Complete all',
       destructive: false,
     );
+    if (!confirmed) return;
   }
-  await TaskService.completeTask(task.id, completeSubtasks: completeSubtasks);
+  await TaskService.completeTask(task.id, completeSubtasks: openSubtasks > 0);
 }
 
 /// One task in a list: a round check button, the title, and small chips for
