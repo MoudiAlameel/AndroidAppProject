@@ -16,7 +16,7 @@ class AppState {
   static final ValueNotifier<ThemeMode> themeMode =
       ValueNotifier(ThemeMode.system);
 
-  /// Which bottom bar tab is open: 0 Today, 1 Lists, 2 Settings.
+  /// Which bottom bar tab is open: 0 Today, 1 Lists, 2 Map, 3 Settings.
   static final ValueNotifier<int> homeTab = ValueNotifier(0);
 
   /// The signed in user, or null when nobody is signed in.

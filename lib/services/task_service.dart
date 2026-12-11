@@ -54,6 +54,15 @@ class TaskService {
         text: text, status: status, priority: priority, sort: sort);
   }
 
+  /// Tasks that have a place picked on the map (open ones unless
+  /// [includeCompleted]).
+  static Future<List<Task>> getTasksWithLocation(
+      {bool includeCompleted = false}) async {
+    final userId = AppState.userId;
+    if (userId == null) return [];
+    return _db.getTasksWithLocation(userId, includeCompleted: includeCompleted);
+  }
+
   // -- counting --
 
   static Future<({int done, int total})> getDayProgress(DateTime date) async {
