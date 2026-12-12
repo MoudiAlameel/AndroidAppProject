@@ -1,5 +1,7 @@
 # TAMAM
 
+![TAMAM banner](assets/banner.png)
+
 TAMAM is a to-do app we built in Flutter for our Mobile Programming course. You make lists (University, Personal, Shopping, whatever you need), put tasks in them, break bigger tasks into subtasks, and tick things off as you go. Everything is saved on the phone in SQLite, so it works offline and nothing leaves the device.
 
 ## What it does
