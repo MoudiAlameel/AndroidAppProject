@@ -138,12 +138,18 @@ class _TodayScreenState extends State<TodayScreen> {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
+    // an empty day already has its own Add task button, so the floating
+    // one only shows when there are tasks
+    final showFab = _tasks.isNotEmpty;
+
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addTask,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add task'),
-      ),
+      floatingActionButton: showFab
+          ? FloatingActionButton.extended(
+              onPressed: _addTask,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add task'),
+            )
+          : null,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
