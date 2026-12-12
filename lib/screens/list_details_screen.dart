@@ -126,8 +126,12 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-          onPressed: _addTask, child: const Icon(Icons.add_rounded)),
+      // the empty state has its own Add task button (except on the
+      // Completed tab), so the floating one is hidden while it shows
+      floatingActionButton: _showsEmptyAddButton
+          ? null
+          : FloatingActionButton(
+              onPressed: _addTask, child: const Icon(Icons.add_rounded)),
       bottomNavigationBar:
           const TamamBottomNav(selectedIndex: TamamBottomNav.lists),
       body: Column(
@@ -187,6 +191,9 @@ class _ListDetailsScreenState extends State<ListDetailsScreen> {
       ),
     );
   }
+
+  bool get _showsEmptyAddButton =>
+      !_loading && _tasks.isEmpty && _filter != TaskStatus.completed;
 
   Widget _buildTasks() {
     if (_loading) return const Center(child: CircularProgressIndicator());
